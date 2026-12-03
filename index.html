@@ -15,6 +15,9 @@
     --accent-light: #6db6e8;
     --accent-pale: #cfe6f6;
     --accent-xpale: #e8f3fb;
+    --soft: #e89830;
+    --soft-dark: #d4861f;
+    --soft-text: #ffffff;
     --text: #1f2933;
     --text-muted: #667788;
     --border: #c9d9e6;
@@ -40,11 +43,15 @@
   .tab.active { color: var(--accent); border-bottom-color: var(--accent-mid); }
   .panel { display: none; }
   .panel.active { display: block; }
+  .panel.from-right { animation: slideInR 0.22s ease-out; }
+  .panel.from-left { animation: slideInL 0.22s ease-out; }
+  @keyframes slideInR { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+  @keyframes slideInL { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
 
   /* 作物チップ */
   .chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 14px 2px; -webkit-overflow-scrolling: touch; }
   .chip { padding: 8px 15px; border-radius: 999px; border: 1.5px solid var(--border); background: var(--white); color: var(--text-muted); font-size: 0.88rem; font-weight: 700; font-family: 'Zen Kaku Gothic New', sans-serif; white-space: nowrap; cursor: pointer; }
-  .chip.active { background: var(--accent-mid); border-color: var(--accent-mid); color: white; }
+  .chip.active { background: var(--soft); border-color: var(--soft); color: var(--soft-text); }
 
   .card { background: var(--white); margin: 12px 14px 0; border-radius: 16px; padding: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); border: 1px solid var(--border); }
   .card-title { font-size: 0.88rem; font-weight: 700; color: var(--accent); margin-bottom: 14px; }
@@ -87,8 +94,8 @@
   .sb-sub { font-size: 0.7rem; color: #a07820; margin-top: 2px; }
   .sb-val { font-family: 'Nunito', sans-serif; font-size: 1.9rem; font-weight: 800; color: var(--gold); }
 
-  .btn-primary { width: 100%; padding: 15px; background: var(--accent-mid); color: white; border: none; border-radius: 12px; font-size: 1rem; font-family: 'Zen Kaku Gothic New', sans-serif; font-weight: 700; cursor: pointer; letter-spacing: 0.04em; }
-  .btn-primary:active { background: var(--accent); }
+  .btn-primary { width: 100%; padding: 15px; background: var(--soft); color: var(--soft-text); border: none; border-radius: 12px; font-size: 1rem; font-family: 'Zen Kaku Gothic New', sans-serif; font-weight: 700; cursor: pointer; letter-spacing: 0.04em; }
+  .btn-primary:active { background: var(--soft-dark); }
   .btn-secondary { width: 100%; padding: 15px; background: var(--white); color: var(--accent); border: 2px solid var(--accent-light); border-radius: 12px; font-size: 1rem; font-family: 'Zen Kaku Gothic New', sans-serif; font-weight: 700; cursor: pointer; letter-spacing: 0.04em; }
   .btn-secondary:active { background: var(--accent-xpale); }
   .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
@@ -159,7 +166,7 @@
   .modal-btns { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
   .btn-cancel { flex: 1; padding: 13px; background: var(--bg-dark); color: var(--text-muted); border: 1.5px solid var(--border); border-radius: 10px; font-size: 0.95rem; font-family: 'Zen Kaku Gothic New', sans-serif; font-weight: 600; cursor: pointer; }
   .modal-btns .btn-primary { flex: 1.5; margin-top: 0; padding: 13px; font-size: 0.95rem; border-radius: 10px; }
-  .btn-send-modal { flex: 2; padding: 13px; background: var(--accent); color: white; border: none; border-radius: 10px; font-size: 0.95rem; font-family: 'Zen Kaku Gothic New', sans-serif; font-weight: 700; cursor: pointer; }
+  .btn-send-modal { flex: 2; padding: 13px; background: var(--soft); color: var(--soft-text); border: none; border-radius: 10px; font-size: 0.95rem; font-family: 'Zen Kaku Gothic New', sans-serif; font-weight: 700; cursor: pointer; }
   .btn-danger { flex: 2; padding: 13px; background: var(--danger); color: white; border: none; border-radius: 10px; font-size: 0.95rem; font-family: 'Zen Kaku Gothic New', sans-serif; font-weight: 700; cursor: pointer; }
   .del-text { font-size: 0.95rem; line-height: 1.7; margin-bottom: 4px; }
   .edit-dest-section { background: var(--accent-xpale); border-radius: 12px; padding: 12px; margin-top: 10px; }
@@ -335,12 +342,17 @@ function refreshDate() {
 }
 
 // ---- タブ ----
+const TAB_NAMES = ['record','summary','history','settings'];
+let currentTab = 'record';
 function switchTab(name) {
-  const names = ['record','summary','history','settings'];
+  const names = TAB_NAMES;
+  const dir = names.indexOf(name) > names.indexOf(currentTab) ? 'from-right' : 'from-left';
+  currentTab = name;
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active', 'from-right', 'from-left'));
   document.querySelectorAll('.tab')[names.indexOf(name)].classList.add('active');
-  $('tab-' + name).classList.add('active');
+  $('tab-' + name).classList.add('active', dir);
+  window.scrollTo(0, 0);
   refreshDate();
   if (name === 'summary') { renderChips('sum-chips', sumSel, 'selSum', true); updateSummary(); }
   if (name === 'history') { renderChips('hist-chips', histSel, 'selHist', true); renderHistory(); }
@@ -816,6 +828,26 @@ function removeDest(i) {
   saveCfg(); renderSettings(); renderRecord();
 }
 function saveSettings() { settings.gasUrl = $('set-gas-url').value.trim(); saveCfg(); }
+
+// ---- スワイプでタブ移動 ----
+(function setupSwipe() {
+  let sx = 0, sy = 0, st = 0, tracking = false;
+  const blocked = el => !!(el && el.closest && el.closest('.chips, input, textarea, select, .overlay, .tabs'));
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || document.querySelector('.overlay.open') || blocked(e.target)) { tracking = false; return; }
+    const t = e.touches[0];
+    sx = t.clientX; sy = t.clientY; st = Date.now(); tracking = true;
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (!tracking) return;
+    tracking = false;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - st > 800) return;
+    const i = TAB_NAMES.indexOf(currentTab) + (dx < 0 ? 1 : -1);
+    if (i >= 0 && i < TAB_NAMES.length) switchTab(TAB_NAMES[i]);
+  }, { passive: true });
+})();
 
 // ---- バックアップ ----
 function setBackupStatus(cls, msg) {
