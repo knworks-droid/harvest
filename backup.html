@@ -65,22 +65,38 @@ async function build(){
 function download(file){
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();
 }
-document.getElementById('go').onclick=async()=>{
+// ページを開いた時点でデータを集めておく（ボタンを押したらすぐ共有できるように）
+let ready=null;
+const goBtn=document.getElementById('go');
+goBtn.disabled=true; goBtn.textContent='準備中…';
+build().then(f=>{
+  ready=f;
+  goBtn.disabled=false; goBtn.textContent='保存する';
+  msg(Math.round(f.size/1024)+'KB 準備できました。「保存する」を押してください。');
+}).catch(e=>msg('データを集められませんでした: '+e));
+
+goBtn.onclick=async()=>{
+  if(!ready) return;
+  // jsonが共有できない端末向けにテキスト扱いも試す
+  let file=ready;
+  if(!(navigator.canShare && navigator.canShare({files:[file]}))){
+    file=new File([ready],ready.name,{type:'text/plain'});
+  }
   try{
-    const file=await build();
-    const kb=Math.round(file.size/1024);
     if(navigator.canShare && navigator.canShare({files:[file]})){
-      msg(kb+'KB 集めました。\n出てきた画面で「ドライブ」か「Gmail」を選んでください。');
-      await navigator.share({files:[file],title:file.name});
+      await navigator.share({files:[file]});
       msg('送信画面に渡しました。ドライブ/Gmailで届いているか確認してください。');
     }else{
-      download(file); msg(kb+'KB をダウンロードしました。');
+      download(ready); msg('共有ができないため、ダウンロードしました。');
     }
-  }catch(e){ msg('うまくいきませんでした: '+e+'\n下の「ファイルとしてダウンロード」を試してください。'); }
+  }catch(e){
+    if(e.name==='AbortError'){ msg('キャンセルされました。もう一度「保存する」を押してください。'); return; }
+    msg('うまくいきませんでした: '+e.name+' '+e.message+'\n下の「ファイルとしてダウンロード」を押してください。');
+  }
 };
-document.getElementById('dl').onclick=async()=>{
-  try{const file=await build();download(file);msg('ダウンロードしました（'+Math.round(file.size/1024)+'KB）');}
-  catch(e){msg('エラー: '+e);}
+document.getElementById('dl').onclick=()=>{
+  if(!ready){msg('準備中です。少し待ってください。');return;}
+  download(ready);msg('ダウンロードしました（'+Math.round(ready.size/1024)+'KB）');
 };
 </script>
 </body>
