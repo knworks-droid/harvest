@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KNworks データ救出</title>
+<style>
+  body{font-family:sans-serif;background:#fdf8ec;color:#333;margin:0;padding:24px;text-align:center}
+  h1{font-size:20px}
+  button{display:block;width:100%;max-width:360px;margin:16px auto;padding:28px 16px;font-size:22px;font-weight:bold;border:none;border-radius:16px;background:#3a8fd6;color:#fff}
+  button.sub{background:#888;font-size:16px;padding:16px}
+  #msg{margin-top:16px;font-size:16px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<h1>KNworks データ救出</h1>
+<p>全アプリのデータをまとめて保存します</p>
+<button id="go">保存する</button>
+<button id="dl" class="sub">ファイルとしてダウンロード</button>
+<div id="msg"></div>
+
+<script>
+const msg = t => document.getElementById('msg').textContent = t;
+
+function blobToDataURL(b){
+  return new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b);});
+}
+async function toPlain(v){
+  if(v instanceof Blob) return {__blob:true,type:v.type,data:await blobToDataURL(v)};
+  if(Array.isArray(v)) return Promise.all(v.map(toPlain));
+  if(v && typeof v==='object' && !(v instanceof Date)){
+    const o={}; for(const k in v) o[k]=await toPlain(v[k]); return o;
+  }
+  return v;
+}
+async function dumpIDB(){
+  const out={};
+  if(!indexedDB.databases) return out;
+  for(const info of await indexedDB.databases()){
+    try{
+      const db = await new Promise((res,rej)=>{const q=indexedDB.open(info.name);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});
+      out[info.name]={};
+      for(const s of db.objectStoreNames){
+        const rows = await new Promise((res,rej)=>{
+          const st=db.transaction(s,'readonly').objectStore(s);
+          const keys=st.getAllKeys(), vals=st.getAll();
+          vals.onsuccess=()=>res(vals.result.map((v,i)=>({key:keys.result[i],value:v})));
+          vals.onerror=()=>rej(vals.error);
+        });
+        out[info.name][s]=await toPlain(rows);
+      }
+      db.close();
+    }catch(e){ out[info.name]={error:String(e)}; }
+  }
+  return out;
+}
+async function build(){
+  msg('データを集めています…');
+  const ls={};
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);ls[k]=localStorage.getItem(k);}
+  const data={app:'KNworks-backup',version:1,date:new Date().toISOString(),localStorage:ls,indexedDB:await dumpIDB()};
+  const name='knworks_backup_'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'.json';
+  return new File([JSON.stringify(data)],name,{type:'application/json'});
+}
+function download(file){
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();
+}
+document.getElementById('go').onclick=async()=>{
+  try{
+    const file=await build();
+    const kb=Math.round(file.size/1024);
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      msg(kb+'KB 集めました。\n出てきた画面で「ドライブ」か「Gmail」を選んでください。');
+      await navigator.share({files:[file],title:file.name});
+      msg('送信画面に渡しました。ドライブ/Gmailで届いているか確認してください。');
+    }else{
+      download(file); msg(kb+'KB をダウンロードしました。');
+    }
+  }catch(e){ msg('うまくいきませんでした: '+e+'\n下の「ファイルとしてダウンロード」を試してください。'); }
+};
+document.getElementById('dl').onclick=async()=>{
+  try{const file=await build();download(file);msg('ダウンロードしました（'+Math.round(file.size/1024)+'KB）');}
+  catch(e){msg('エラー: '+e);}
+};
+</script>
+</body>
+</html>
