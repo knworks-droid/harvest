@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KNworks データ救出</title>
+<title>KNworks データ救出（軽量版）</title>
 <style>
   body{font-family:sans-serif;background:#fdf8ec;color:#333;margin:0;padding:24px;text-align:center}
   h1{font-size:20px}
@@ -13,8 +13,8 @@
 </style>
 </head>
 <body>
-<h1>KNworks データ救出</h1>
-<p>全アプリのデータをまとめて保存します</p>
+<h1>KNworks データ救出（軽量版）</h1>
+<p>写真以外のデータを保存します</p>
 <button id="go">保存する</button>
 <button id="dl" class="sub">ファイルとしてダウンロード</button>
 <div id="msg"></div>
@@ -58,7 +58,7 @@ async function build(){
   msg('データを集めています…');
   const ls={};
   for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);ls[k]=localStorage.getItem(k);}
-  const data={app:'KNworks-backup',version:1,date:new Date().toISOString(),localStorage:ls,indexedDB:await dumpIDB()};
+  const data={app:'KNworks-backup',version:1,date:new Date().toISOString(),localStorage:ls,indexedDB:{}};
   const name='knworks_backup_'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'.json';
   return new File([JSON.stringify(data)],name,{type:'application/json'});
 }
