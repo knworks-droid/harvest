@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KNworks データ復元</title>
+<style>
+  body{font-family:sans-serif;background:#fdf8ec;color:#333;margin:0;padding:20px;max-width:560px;margin:auto}
+  h1{font-size:20px;text-align:center}
+  .box{background:#fff;border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  label.app{display:flex;align-items:flex-start;gap:10px;padding:10px 4px;border-bottom:1px solid #eee;font-size:16px}
+  label.app:last-child{border-bottom:none}
+  label.app input{width:22px;height:22px;margin-top:2px}
+  .keys{font-size:12px;color:#888}
+  .warn{color:#b05a00;font-size:12px}
+  button{display:block;width:100%;padding:18px;font-size:18px;font-weight:bold;border:none;border-radius:12px;background:#3a8fd6;color:#fff;margin-top:12px}
+  button.sub{background:#999;font-size:14px;padding:10px}
+  #msg{white-space:pre-wrap;margin-top:12px}
+  input[type=file]{font-size:16px;width:100%}
+</style>
+</head>
+<body>
+<h1>KNworks データ復元</h1>
+
+<div class="box">
+  <p>① バックアップのJSONファイルを選ぶ</p>
+  <input type="file" id="file" accept=".json,application/json,text/plain">
+</div>
+
+<div class="box" id="listBox" style="display:none">
+  <p>② 戻したいアプリにチェック</p>
+  <div id="list"></div>
+  <button class="sub" id="all">すべて選択 / 解除</button>
+  <button id="go">選んだものを復元する</button>
+</div>
+
+<div id="msg"></div>
+
+<script>
+// キーの先頭 → アプリ名
+const APPS=[
+  ['kakeibo','家計簿'],
+  ['asset-tracker','資産'],
+  ['grun_','grün farm（栽培管理）'],
+  ['harvest-log','収穫ログ（多品目）'],
+  ['zucchini','ズッキーニ収穫ログ'],
+  ['farmtools_','Farm Tools'],
+  ['fitlog_','フィットネス'],
+  ['tk_','宅建ノート・学習記録'],
+  ['gyoho_','宅建クイズ（業法）'],
+  ['minpo_','宅建クイズ（民法）'],
+  ['horei_','宅建クイズ（法令）'],
+  ['sonota_','宅建クイズ（その他）'],
+  ['blogwriter','ブログ管理'],
+  ['daily_note','デイリーノート'],
+  ['hatake_note','畑ノート'],
+  ['gokan_','五感メモ'],
+  ['sl_','sl（スタディログ等）'],
+  ['knworks_','KNworks ランチャー'],
+];
+const IDB_APP={'grun_photos_db':'grün farm（栽培管理）'};
+
+let backup=null, groups={};
+const msg=t=>document.getElementById('msg').textContent=t;
+
+document.getElementById('file').onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{ backup=JSON.parse(await f.text()); }
+  catch(err){ msg('ファイルを読めませんでした: '+err); return; }
+  if(!backup.localStorage){ msg('KNworksのバックアップファイルではないようです'); return; }
+  groups={};
+  for(const k of Object.keys(backup.localStorage)){
+    const hit=APPS.find(([p])=>k.startsWith(p));
+    const name=hit?hit[1]:'その他（'+k+'）';
+    (groups[name] ||= {ls:[],idb:[]}).ls.push(k);
+  }
+  for(const db of Object.keys(backup.indexedDB||{})){
+    const name=IDB_APP[db]||('写真など（'+db+'）');
+    (groups[name] ||= {ls:[],idb:[]}).idb.push(db);
+  }
+  const list=document.getElementById('list'); list.innerHTML='';
+  for(const [name,g] of Object.entries(groups)){
+    const exists=g.ls.some(k=>localStorage.getItem(k)!==null);
+    const el=document.createElement('label'); el.className='app';
+    el.innerHTML=`<input type="checkbox" value="${name}"><div>${name}<div class="keys">${g.ls.join(', ')}${g.idb.length?' ／写真: '+g.idb.join(', '):''}</div>${exists?'<div class="warn">※このブラウザに今あるデータは上書きされます</div>':''}</div>`;
+    list.appendChild(el);
+  }
+  document.getElementById('listBox').style.display='block';
+  msg('バックアップ日時: '+(backup.date||'不明'));
+};
+
+document.getElementById('all').onclick=()=>{
+  const cbs=[...document.querySelectorAll('#list input')];
+  const on=!cbs.every(c=>c.checked); cbs.forEach(c=>c.checked=on);
+};
+
+function dataURLToBlob(u){
+  const [h,b]=u.split(','); const type=h.match(/:(.*?);/)[1];
+  const bin=atob(b); const arr=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+  return new Blob([arr],{type});
+}
+function fromPlain(v){
+  if(v && v.__blob) return dataURLToBlob(v.data);
+  if(Array.isArray(v)) return v.map(fromPlain);
+  if(v && typeof v==='object'){const o={};for(const k in v)o[k]=fromPlain(v[k]);return o;}
+  return v;
+}
+async function restoreIDB(dbName){
+  const stores=backup.indexedDB[dbName];
+  if(!stores || stores.error) return;
+  // まずアプリ側でDBを作ってもらうのが確実だが、無ければここで作る
+  let db=await new Promise((res,rej)=>{const q=indexedDB.open(dbName);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});
+  const missing=Object.keys(stores).filter(s=>!db.objectStoreNames.contains(s));
+  if(missing.length){
+    const ver=db.version+1; db.close();
+    db=await new Promise((res,rej)=>{
+      const q=indexedDB.open(dbName,ver);
+      q.onupgradeneeded=()=>{
+        for(const s of missing){
+          const rows=stores[s]; const sample=rows[0]&&rows[0].value;
+          const kp=(sample&&typeof sample==='object'&&'id' in sample)?'id':undefined;
+          q.result.createObjectStore(s,kp?{keyPath:kp}:{});
+        }
+      };
+      q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error);
+    });
+  }
+  for(const [s,rows] of Object.entries(stores)){
+    await new Promise((res,rej)=>{
+      const tx=db.transaction(s,'readwrite'); const st=tx.objectStore(s);
+      for(const r of rows){
+        const val=fromPlain(r.value);
+        if(st.keyPath) st.put(val); else st.put(val,r.key);
+      }
+      tx.oncomplete=res; tx.onerror=()=>rej(tx.error);
+    });
+  }
+  db.close();
+}
+
+document.getElementById('go').onclick=async()=>{
+  const picked=[...document.querySelectorAll('#list input:checked')].map(c=>c.value);
+  if(!picked.length){ msg('アプリを選んでください'); return; }
+  if(!confirm(picked.join('\n')+'\n\nを復元します。今あるデータは上書きされます。よろしいですか？')) return;
+  const done=[];
+  try{
+    for(const name of picked){
+      const g=groups[name];
+      for(const k of g.ls) localStorage.setItem(k,backup.localStorage[k]);
+      for(const db of g.idb) await restoreIDB(db);
+      done.push(name);
+    }
+    msg('復元しました:\n・'+done.join('\n・')+'\n\nアプリを開いて確認してください（開いていたアプリは再読み込みしてください）。');
+  }catch(err){
+    msg('途中でエラーになりました: '+err+'\n完了したもの: '+(done.join('、')||'なし'));
+  }
+};
+</script>
+</body>
+</html>
