@@ -30,9 +30,12 @@
     --orange: #8a6a1f;
     --orange-pale: #fff6df;
     --orange-border: #e3cf9c;
+    --exp: #a8442f;
+    --exp-pale: #fbeee8;
+    --exp-border: #e8c2b4;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'Zen Kaku Gothic New', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 48px; }
+  body { font-family: 'Zen Kaku Gothic New', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 64px; }
 
   .top { position: sticky; top: 0; z-index: 100; }
   header { background: linear-gradient(135deg, var(--accent) 0%, var(--accent-mid) 100%); color: white; padding: 14px 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
@@ -48,10 +51,29 @@
   @keyframes slideInR { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
   @keyframes slideInL { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
 
-  /* 作物チップ */
+  /* 売上/支出の切り替え */
+  .seg { display: flex; margin: 12px 14px 0; background: var(--bg-dark); border-radius: 12px; padding: 4px; }
+  .seg-btn { flex: 1; padding: 10px; border: none; background: transparent; border-radius: 9px; font-size: 0.92rem; font-weight: 700; font-family: 'Zen Kaku Gothic New', sans-serif; color: var(--text-muted); cursor: pointer; }
+  .seg-btn.active { background: var(--soft); color: var(--soft-text); }
+
+
+  /* 支出モード(記録タブ)：落ち着いたグリーン系の配色 */
+  #rec-seg.exp, #rec-body.exp {
+    --soft: #6fa57f; --soft-dark: #5c9270;
+    --accent: #3f7a55; --border: #cfe0d2; --field: #f7fbf1; --white: #fcfffb;
+  }
+  #rec-seg.exp { background: #e9f2e3; }
+  #rec-body.exp .card { border-color: #d7e6d9; }
+  #rec-body.exp .btn-secondary { border-color: #a9cdb4; }
+  #rec-body.exp .btn-secondary:active { background: #e9f2e3; }
+
+  /* チップ */
   .chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 14px 2px; -webkit-overflow-scrolling: touch; }
+  .chips.sub { padding-top: 8px; }
   .chip { padding: 8px 15px; border-radius: 999px; border: 1.5px solid var(--border); background: var(--white); color: var(--text-muted); font-size: 0.88rem; font-weight: 700; font-family: 'Zen Kaku Gothic New', sans-serif; white-space: nowrap; cursor: pointer; }
+  .chip.sm { padding: 6px 13px; font-size: 0.8rem; }
   .chip.active { background: var(--soft); border-color: var(--soft); color: var(--soft-text); }
+  .cat-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 
   .card { background: var(--white); margin: 12px 14px 0; border-radius: 16px; padding: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); border: 1px solid var(--border); }
   .card-title { font-size: 0.88rem; font-weight: 700; color: var(--accent); margin-bottom: 14px; }
@@ -60,7 +82,7 @@
   .field:last-child { margin-bottom: 0; }
   label.lbl { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 5px; }
 
-  input[type="date"], input[type="number"], input[type="text"], textarea {
+  input[type="date"], input[type="number"], input[type="text"], textarea, select {
     width: 100%; border: 1.5px solid var(--border); border-radius: 10px;
     padding: 12px 13px; font-size: 1.05rem;
     font-family: 'Nunito', sans-serif; font-weight: 700;
@@ -68,9 +90,9 @@
     -webkit-appearance: none; appearance: none;
     transition: border-color 0.18s, background 0.18s;
   }
-  input[type="date"], input[type="text"] { font-family: 'Zen Kaku Gothic New', sans-serif; font-size: 1rem; font-weight: 500; }
+  input[type="date"], input[type="text"], select { font-family: 'Zen Kaku Gothic New', sans-serif; font-size: 1rem; font-weight: 500; }
   textarea { font-family: 'Zen Kaku Gothic New', sans-serif; font-size: 0.95rem; font-weight: 400; resize: vertical; min-height: 60px; }
-  input:focus, textarea:focus { outline: none; border-color: var(--accent-mid); background: var(--white); }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent-mid); background: var(--white); }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
   .readonly-val { background: var(--gold-pale) !important; color: var(--gold) !important; border-color: var(--gold-border) !important; font-weight: 800 !important; cursor: default; }
@@ -100,32 +122,49 @@
   .btn-secondary:active { background: var(--accent-xpale); }
   .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 
-  .sync-status { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--text-muted); margin-top: 8px; justify-content: center; min-height: 20px; text-align: center; }
+  .sync-status { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--text-muted); margin-top: 8px; justify-content: center; min-height: 20px; text-align: center; line-height: 1.5; }
   .sync-status.ok { color: var(--accent); }
   .sync-status.err { color: var(--danger); }
-  .sync-status.sending { color: var(--text-muted); }
 
   .unsent-badge { display: inline-block; background: var(--orange-pale); color: var(--orange); border: 1px solid var(--orange-border); border-radius: 6px; font-size: 0.7rem; font-weight: 700; padding: 2px 7px; margin-left: 6px; vertical-align: middle; }
   .crop-badge { display: inline-block; background: var(--accent-pale); color: var(--accent); border-radius: 6px; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; margin-left: 6px; vertical-align: middle; }
+  .exp-badge { display: inline-block; background: var(--exp-pale); color: var(--exp); border: 1px solid var(--exp-border); border-radius: 6px; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; margin-left: 6px; vertical-align: middle; }
+  .amt-badge { display: inline-block; background: var(--bg-dark); color: var(--text-muted); border-radius: 6px; font-size: 0.7rem; font-weight: 700; padding: 2px 7px; margin-left: 6px; vertical-align: middle; }
 
   /* 集計 */
-  .sum-section { margin: 12px 14px 0; }
+  .month-nav { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 14px 14px 0; }
+  .nav-btn { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid var(--border); background: var(--white); color: var(--accent); font-size: 1.25rem; font-weight: 700; line-height: 1; cursor: pointer; }
+  .nav-label { font-weight: 800; font-size: 1.05rem; min-width: 120px; text-align: center; }
+  .sum-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 14px 0; }
+  .sum-cards.one { grid-template-columns: 1fr; }
+  .sum-card { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 10px 6px; text-align: center; }
+  .sum-card .l { font-size: 0.7rem; color: var(--text-muted); font-weight: 600; }
+  .sum-card .v { font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 1.05rem; margin-top: 4px; word-break: break-all; }
+  .v.gold { color: var(--gold); }
+  .v.exp { color: var(--exp); }
+  .v.blue { color: var(--accent); }
+  .sum-section { margin: 14px 14px 0; }
   .sum-section h2 { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); letter-spacing: 0.08em; margin-bottom: 6px; padding-left: 2px; }
-  .s-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .s-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); gap: 10px; }
   .s-row:last-child { border-bottom: none; }
-  .s-lbl { font-size: 0.9rem; color: var(--text-muted); }
-  .s-val { font-family: 'Nunito', sans-serif; font-weight: 700; font-size: 1.2rem; text-align: right; }
+  .s-lbl { font-size: 0.9rem; color: var(--text); font-weight: 600; }
+  .s-lbl small { display: block; font-size: 0.72rem; color: var(--text-muted); font-weight: 500; margin-top: 2px; }
+  .s-val { font-family: 'Nunito', sans-serif; font-weight: 700; font-size: 1.15rem; text-align: right; white-space: nowrap; }
   .s-val.blue { color: var(--accent); }
   .s-val.gold { color: var(--gold); }
-  .s-divider { border-top: 1px dashed var(--border); margin: 2px 0; }
+  .s-val.exp { color: var(--exp); }
+  .s-note { font-size: 0.75rem; color: var(--text-muted); line-height: 1.6; margin: 10px 16px 0; }
 
   /* 履歴 */
   .log-wrap { padding: 12px 14px 0; }
+  .bulk-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--orange-pale); border: 1px solid var(--orange-border); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 0.85rem; color: var(--orange); font-weight: 700; }
   .log-item { background: var(--white); border-radius: 14px; padding: 14px; margin-bottom: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); border: 1px solid var(--border); }
   .log-item.unsent { border-color: var(--orange-border); }
   .log-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
   .log-date { font-size: 0.92rem; font-weight: 700; }
   .log-total-sales { font-family: 'Nunito', sans-serif; font-size: 1.15rem; font-weight: 800; color: var(--gold); white-space: nowrap; }
+  .log-total-sales.exp { color: var(--exp); }
+  .log-line { font-size: 0.9rem; font-weight: 600; margin-bottom: 2px; word-break: break-all; }
   .log-dest-rows { display: flex; flex-direction: column; gap: 6px; }
   .log-dest-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1.5fr; gap: 4px; align-items: center; background: var(--accent-xpale); border-radius: 8px; padding: 8px 10px; }
   .dr-name { font-weight: 700; color: var(--accent); font-size: 0.85rem; word-break: break-all; }
@@ -143,9 +182,10 @@
   .set-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); gap: 10px; }
   .set-row:last-child { border-bottom: none; }
   .set-lbl { font-size: 0.92rem; font-weight: 600; }
-  .set-sub { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; line-height: 1.5; }
+  .set-sub { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; line-height: 1.6; }
   .set-row input[type="text"] { font-size: 0.82rem; font-family: monospace; font-weight: 400; }
   .gas-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .gas-row input { width: 100%; }
   .item-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
   .item-row:last-child { border-bottom: none; }
   .item-name { flex: 1; font-size: 0.92rem; font-weight: 600; word-break: break-all; }
@@ -171,8 +211,11 @@
   .del-text { font-size: 0.95rem; line-height: 1.7; margin-bottom: 4px; }
   .edit-dest-section { background: var(--accent-xpale); border-radius: 12px; padding: 12px; margin-top: 10px; }
   .edit-dest-title { font-size: 0.82rem; font-weight: 700; color: var(--accent); margin-bottom: 10px; }
-  .empty { text-align: center; padding: 48px 20px; color: var(--text-muted); line-height: 1.7; }
+  .empty { text-align: center; padding: 40px 20px; color: var(--text-muted); line-height: 1.7; }
   .empty .ico { font-size: 2.8rem; margin-bottom: 10px; }
+
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: rgba(31,41,51,0.93); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 0.85rem; z-index: 300; opacity: 0; pointer-events: none; transition: opacity 0.2s; max-width: 88vw; text-align: center; line-height: 1.5; }
+  .toast.show { opacity: 1; }
 </style>
 </head>
 <body>
@@ -189,25 +232,18 @@
 
 <!-- 記録タブ -->
 <div id="tab-record" class="panel active">
+  <div class="seg" id="rec-seg"></div>
   <div class="chips" id="rec-chips"></div>
+  <div class="chips sub" id="rec-sub"></div>
   <div id="rec-body"></div>
 </div>
 
 <!-- 集計タブ -->
 <div id="tab-summary" class="panel">
   <div class="chips" id="sum-chips"></div>
-  <div class="sum-section" style="margin-top:12px;">
-    <h2>本日</h2>
-    <div class="card" style="margin:0;" id="sum-today"></div>
-  </div>
-  <div class="sum-section">
-    <h2>今週（直近7日）</h2>
-    <div class="card" style="margin:0;" id="sum-week"></div>
-  </div>
-  <div class="sum-section">
-    <h2>累計（全期間）</h2>
-    <div class="card" style="margin:0;" id="sum-total"></div>
-  </div>
+  <div class="chips sub" id="sum-period"></div>
+  <div class="month-nav" id="sum-nav"></div>
+  <div id="sum-body"></div>
 </div>
 
 <!-- 履歴タブ -->
@@ -234,12 +270,38 @@
     <div id="dest-settings-list"></div>
     <div class="add-row">
       <input type="text" id="new-dest-name" placeholder="出荷先名">
-      <button class="btn-add" onclick="addDest()">追加</button>
+      <button class="btn-add" onclick="addTo('destinations','new-dest-name')">追加</button>
     </div>
   </div>
   <div class="card">
+    <div class="card-title">🧾 支出カテゴリ</div>
+    <div id="cat-settings-list"></div>
+    <div class="add-row">
+      <input type="text" id="new-cat-name" placeholder="カテゴリ名">
+      <button class="btn-add" onclick="addTo('expCats','new-cat-name')">追加</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">💳 支払い方法</div>
+    <div id="pay-settings-list"></div>
+    <div class="add-row">
+      <input type="text" id="new-pay-name" placeholder="支払い方法">
+      <button class="btn-add" onclick="addTo('payMethods','new-pay-name')">追加</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🏠 家計簿アプリから取り込む</div>
+    <div class="set-sub" style="margin-bottom:12px;">家計簿アプリの「農業」タブにある売上（収入）と支出を、この端末で読み取って取り込みます。家計簿のデータは変更しません。売上は金額だけの記録になります。取り込み済みの分は、もう一度押してもスキップされます。</div>
+    <div class="btn-row" style="margin-top:0;">
+      <button class="btn-secondary" onclick="importFromKakeibo()">⬇️ 取り込む</button>
+      <button class="btn-secondary" onclick="$('kakeibo-file').click()">📄 ファイルから</button>
+    </div>
+    <input type="file" id="kakeibo-file" accept=".json,application/json" style="display:none;" onchange="importKakeiboFile(event)">
+    <div class="sync-status" id="kakeibo-status"></div>
+  </div>
+  <div class="card">
     <div class="card-title">💾 バックアップ</div>
-    <div class="set-sub" style="margin-bottom:12px;">記録と設定をまとめてファイルに保存／読み込みできます。読み込むと現在のデータは上書きされます。</div>
+    <div class="set-sub" style="margin-bottom:12px;">売上・支出・設定をまとめてファイルに保存／読み込みできます。読み込むと現在のデータは上書きされます。</div>
     <div class="btn-row" style="margin-top:0;">
       <button class="btn-secondary" onclick="exportData()">⬇️ エクスポート</button>
       <button class="btn-secondary" onclick="$('import-file').click()">⬆️ インポート</button>
@@ -252,9 +314,16 @@
     <div class="set-row gas-row">
       <div>
         <div class="set-lbl">GAS ウェブアプリURL</div>
-        <div class="set-sub">入力すると、確定送信時にスプレッドシートへ反映されます。空欄なら端末内にだけ保存されます。</div>
+        <div class="set-sub">入力すると、送信時にスプレッドシートへ反映されます。空欄なら端末内にだけ保存されます。</div>
       </div>
       <input type="text" id="set-gas-url" oninput="saveSettings()">
+    </div>
+    <div class="set-row gas-row">
+      <div>
+        <div class="set-lbl">合言葉（任意）</div>
+        <div class="set-sub">GASの TOKEN に同じ文字を入れた場合だけ入力します。</div>
+      </div>
+      <input type="text" id="set-token" oninput="saveSettings()" autocomplete="off">
     </div>
   </div>
 </div>
@@ -263,14 +332,11 @@
 <div class="overlay" id="edit-overlay">
   <div class="modal">
     <h3 id="edit-title">✏️ 記録を編集</h3>
-    <input type="hidden" id="edit-id">
-    <div class="field"><label class="lbl">日付</label><input type="date" id="edit-date"></div>
-    <div id="edit-dest-sections"></div>
-    <div class="field" style="margin-top:12px;"><label class="lbl">メモ</label><textarea id="edit-note"></textarea></div>
+    <div id="edit-body"></div>
     <div class="modal-btns">
       <button class="btn-cancel" onclick="closeModal('edit-overlay')">キャンセル</button>
-      <button class="btn-primary" onclick="updateRecord(false)">一時保存</button>
-      <button class="btn-send-modal" onclick="updateRecord(true)">確定送信</button>
+      <button class="btn-primary" onclick="saveEdit(false)">一時保存</button>
+      <button class="btn-send-modal" onclick="saveEdit(true)">確定送信</button>
     </div>
   </div>
 </div>
@@ -287,31 +353,46 @@
   </div>
 </div>
 
-<iframe name="gas-iframe" id="gas-iframe" style="display:none;"></iframe>
+<div class="toast" id="toast"></div>
 
 <script>
 const $ = id => document.getElementById(id);
 const APP_NAME = '収穫ログ';
-const REC_KEY = 'harvest-log-v1';
-const CFG_KEY = 'harvest-log-cfg-v1';
+const REC_KEY = 'harvest-log-v1';        // 売上の記録
+const EXP_KEY = 'harvest-log-exp-v1';    // 支出の記録
+const CFG_KEY = 'harvest-log-cfg-v1';    // 設定
+const KAKEIBO_KEY = 'kakeibo_v2';        // 家計簿アプリの保存キー（読み取り専用で使う）
+const SEND_CHUNK = 80;
+
 const DEFAULT_CFG = () => ({
   crops: [
     { name: '茎ブロッコリー', unit: '本', price: 150 },
     { name: 'にんじん', unit: '袋', price: 150 }
   ],
   destinations: ['直売所', 'マルシェ'],
-  gasUrl: ''
+  expCats: ['種苗', '肥料', '農薬', '資材', '雑費'],
+  payMethods: ['現金', 'クレジットカード'],
+  gasUrl: '',
+  token: ''
 });
 
 function load(key, fallback) {
   try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; }
   catch (e) { return fallback; }
 }
-let records = load(REC_KEY, []);
+function persist(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); }
+  catch (e) { alert('保存できませんでした。端末の空き容量を確認してください。'); }
+}
+let records = load(REC_KEY, []);      // 売上: kind 'qty'(数量) または 'amount'(金額だけ)
+let expenses = load(EXP_KEY, []);     // 支出
 let settings = Object.assign(DEFAULT_CFG(), load(CFG_KEY, {}));
 
-const saveRec = () => localStorage.setItem(REC_KEY, JSON.stringify(records));
-const saveCfg = () => localStorage.setItem(CFG_KEY, JSON.stringify(settings));
+const saveRec = () => persist(REC_KEY, records);
+const saveExp = () => persist(EXP_KEY, expenses);
+const saveCfg = () => persist(CFG_KEY, settings);
+const saveAll = () => { saveRec(); saveExp(); };
+
 const pad = v => String(v).padStart(2, '0');
 const dateStr = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const todayStr = () => dateStr(new Date());
@@ -319,19 +400,43 @@ const n = v => { const x = parseFloat(v); return isNaN(x) ? 0 : x; };
 const r2 = v => Math.round(v * 100) / 100;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const yen = v => '¥' + Math.round(v).toLocaleString();
+const yenS = v => (v < 0 ? '−' : '') + '¥' + Math.abs(Math.round(v)).toLocaleString();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let idSeq = 0;
+const newId = () => Date.now() * 1000 + (idSeq++ % 1000);
+const isAmt = r => r.kind === 'amount';
 
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+
+// ---- 状態 ----
+let recMode = 'sales';          // 'sales' | 'expense'
+let salesInput = 'qty';         // 'qty' | 'amount'
 let currentCrop = settings.crops[0]?.name || null;
-let sumSel = -1;   // -1 = すべて
-let histSel = -1;
-let deleteTargetId = null;
-let editDestNames = [];
+let selExpCat = '', selExpPay = '';
+let sumSel = 0, sumPeriod = 'month', sumOff = 0;
+let histSel = 0;
+let deleteTarget = null;        // {type:'s'|'e', id}
+let editCtx = null;             // {type:'qty'|'amount'|'exp', id, destNames}
+
+const PERIODS = ['today', 'week', 'month', 'year', 'all'];
+const PERIOD_LABELS = ['本日', '今週', '今月', '今年', '全期間'];
 
 const cropObj = name => settings.crops.find(c => c.name === name);
+function allCropNames() {
+  const s = new Set(settings.crops.map(c => c.name));
+  records.forEach(r => { if (r.crop) s.add(r.crop); });
+  return [...s];
+}
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2600);
+}
 
 // ---- 初期化 ----
 (function init() {
   $('set-gas-url').value = settings.gasUrl || '';
-  renderRecord();
+  $('set-token').value = settings.token || '';
+  renderRecord(true);
   renderSettings();
 })();
 
@@ -345,50 +450,82 @@ function refreshDate() {
 const TAB_NAMES = ['record','summary','history','settings'];
 let currentTab = 'record';
 function switchTab(name) {
-  const names = TAB_NAMES;
-  const dir = names.indexOf(name) > names.indexOf(currentTab) ? 'from-right' : 'from-left';
+  const dir = TAB_NAMES.indexOf(name) > TAB_NAMES.indexOf(currentTab) ? 'from-right' : 'from-left';
   currentTab = name;
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active', 'from-right', 'from-left'));
-  document.querySelectorAll('.tab')[names.indexOf(name)].classList.add('active');
+  document.querySelectorAll('.tab')[TAB_NAMES.indexOf(name)].classList.add('active');
   $('tab-' + name).classList.add('active', dir);
   window.scrollTo(0, 0);
   refreshDate();
-  if (name === 'summary') { renderChips('sum-chips', sumSel, 'selSum', true); updateSummary(); }
-  if (name === 'history') { renderChips('hist-chips', histSel, 'selHist', true); renderHistory(); }
+  if (name === 'summary') updateSummary();
+  if (name === 'history') renderHistory();
   if (name === 'settings') renderSettings();
 }
 
-// ---- 作物チップ ----
-function renderChips(id, selected, fn, withAll) {
-  let html = '';
-  if (withAll) html += `<button class="chip ${selected === -1 ? 'active' : ''}" onclick="${fn}(-1)">すべて</button>`;
-  settings.crops.forEach((c, i) => {
-    html += `<button class="chip ${selected === i ? 'active' : ''}" onclick="${fn}(${i})">${esc(c.name)}</button>`;
-  });
-  $(id).innerHTML = html;
+// ---- チップ ----
+function renderChipRow(id, labels, selected, fn, small) {
+  $(id).innerHTML = labels.map((l, i) =>
+    `<button class="chip${small ? ' sm' : ''}${i === selected ? ' active' : ''}" onclick="${fn}(${i})">${esc(l)}</button>`).join('');
 }
-function selRec(i) { currentCrop = settings.crops[i].name; renderRecord(); }
-function selSum(i) { sumSel = i; renderChips('sum-chips', sumSel, 'selSum', true); updateSummary(); }
-function selHist(i) { histSel = i; renderChips('hist-chips', histSel, 'selHist', true); renderHistory(); }
 
-// ---- 記録タブ ----
-function renderRecord() {
+// ================= 記録タブ =================
+function setMode(m) { recMode = m; renderRecord(); }
+function selRec(i) { currentCrop = settings.crops[i].name; renderRecord(); }
+function selInput(i) { salesInput = i === 0 ? 'qty' : 'amount'; renderRecord(); }
+
+function renderRecord(resetDate) {
+  const keep = resetDate ? todayStr() : ((document.querySelector('#rec-body input[type="date"]') || {}).value || todayStr());
+  $('rec-seg').innerHTML =
+    `<button class="seg-btn${recMode === 'sales' ? ' active' : ''}" onclick="setMode('sales')">売上</button>` +
+    `<button class="seg-btn${recMode === 'expense' ? ' active' : ''}" onclick="setMode('expense')">支出</button>`;
+
+  $('rec-seg').classList.toggle('exp', recMode === 'expense');
+  $('rec-body').classList.toggle('exp', recMode === 'expense');
+  if (recMode === 'expense') {
+    $('rec-chips').innerHTML = ''; $('rec-sub').innerHTML = '';
+    $('rec-body').innerHTML = `
+      <div class="card" style="margin-top:12px;">
+        <div class="card-title">🧾 支出</div>
+        <div class="field"><label class="lbl">日付</label><input type="date" id="inp-date" value="${keep}"></div>
+        <div class="field"><label class="lbl">カテゴリ</label><div class="cat-chips" id="exp-cats"></div></div>
+        <div class="field"><label class="lbl">品目・店名</label><input type="text" id="inp-item" placeholder="例：トマト苗 / 農協"></div>
+        <div class="field"><label class="lbl">金額 (円)</label><input type="number" id="inp-amount" min="0" step="1" placeholder="0"></div>
+        <div class="field"><label class="lbl">支払い方法（任意）</label><div class="cat-chips" id="exp-pays"></div></div>
+      </div>
+      <div class="card">${actionButtons()}</div>`;
+    renderExpChips();
+    return;
+  }
+
   if (!settings.crops.length) {
-    $('rec-chips').innerHTML = '';
+    $('rec-chips').innerHTML = ''; $('rec-sub').innerHTML = '';
     $('rec-body').innerHTML = '<div class="empty"><div class="ico">🥬</div>設定タブで作物を追加してください</div>';
     return;
   }
   if (!cropObj(currentCrop)) currentCrop = settings.crops[0].name;
-  const idx = settings.crops.findIndex(c => c.name === currentCrop);
-  renderChips('rec-chips', idx, 'selRec', false);
+  renderChipRow('rec-chips', settings.crops.map(c => c.name), settings.crops.findIndex(c => c.name === currentCrop), 'selRec');
+  renderChipRow('rec-sub', ['数量で記録', '金額だけ記録'], salesInput === 'qty' ? 0 : 1, 'selInput', true);
   const c = cropObj(currentCrop);
-  const keepDate = $('inp-date')?.value || todayStr();
+
+  if (salesInput === 'amount') {
+    $('rec-body').innerHTML = `
+      <div class="card" style="margin-top:12px;">
+        <div class="card-title">🌿 基本情報</div>
+        <div class="field"><label class="lbl">日付</label><input type="date" id="inp-date" value="${keep}"></div>
+        <div class="field"><label class="lbl">売上金額 (円)</label><input type="number" id="inp-amount" min="0" step="1" placeholder="0"></div>
+      </div>
+      <div class="card">
+        <div class="field"><label class="lbl">メモ（任意）</label><textarea id="inp-note" placeholder="例）まとめて精算、直売所の売上"></textarea></div>
+        ${actionButtons()}
+      </div>`;
+    return;
+  }
 
   $('rec-body').innerHTML = `
     <div class="card" style="margin-top:12px;">
       <div class="card-title">🌿 基本情報</div>
-      <div class="field"><label class="lbl">日付</label><input type="date" id="inp-date" value="${keepDate}"></div>
+      <div class="field"><label class="lbl">日付</label><input type="date" id="inp-date" value="${keep}"></div>
     </div>
     <div id="dest-cards"></div>
     <div class="card">
@@ -399,15 +536,34 @@ function renderRecord() {
     </div>
     <div class="card">
       <div class="field"><label class="lbl">メモ（任意）</label><textarea id="inp-note" placeholder="例）サイズ小さめ、虫食いあり など"></textarea></div>
-      <div class="btn-row">
-        <button class="btn-secondary" onclick="tempSave()">💾 一時保存</button>
-        <button class="btn-primary" onclick="confirmSave()">✅ 確定して送信</button>
-      </div>
-      <div class="sync-status" id="sync-status"></div>
+      ${actionButtons()}
     </div>`;
   renderDestCards();
 }
 
+function actionButtons() {
+  return `<div class="btn-row">
+      <button class="btn-secondary" onclick="saveCurrent(false)">💾 一時保存</button>
+      <button class="btn-primary" onclick="saveCurrent(true)">✅ 確定して送信</button>
+    </div>`;
+}
+
+// ---- 支出フォーム ----
+function renderExpChips() {
+  $('exp-cats').innerHTML = settings.expCats.map((c, i) =>
+    `<button class="chip${c === selExpCat ? ' active' : ''}" onclick="pickExp('cat',${i})">${esc(c)}</button>`).join('') ||
+    '<span class="set-sub">設定タブでカテゴリを追加してください</span>';
+  $('exp-pays').innerHTML = settings.payMethods.map((p, i) =>
+    `<button class="chip${p === selExpPay ? ' active' : ''}" onclick="pickExp('pay',${i})">${esc(p)}</button>`).join('') ||
+    '<span class="set-sub">設定タブで追加できます</span>';
+}
+function pickExp(kind, i) {
+  if (kind === 'cat') selExpCat = settings.expCats[i];
+  else selExpPay = (selExpPay === settings.payMethods[i]) ? '' : settings.payMethods[i];
+  renderExpChips();
+}
+
+// ---- 売上（数量）フォーム ----
 function renderDestCards() {
   const c = cropObj(currentCrop);
   if (!c) return;
@@ -479,8 +635,7 @@ function calcTotal() {
   }
 }
 
-// ---- レコード ----
-function collectRecord(date) {
+function collectQtyRecord(date) {
   const c = cropObj(currentCrop);
   const destData = [];
   settings.destinations.forEach((name, i) => {
@@ -493,7 +648,7 @@ function collectRecord(date) {
     }
   });
   return {
-    id: Date.now(), date, crop: c.name, unit: c.unit,
+    id: newId(), date, crop: c.name, unit: c.unit, kind: 'qty',
     destinations: destData,
     total_sales: destData.reduce((s, d) => s + d.sales, 0),
     note: $('inp-note').value.trim(),
@@ -501,174 +656,273 @@ function collectRecord(date) {
   };
 }
 
-function storeRecord(rec) {
-  const i = records.findIndex(r => r.date === rec.date && r.crop === rec.crop);
-  if (i !== -1) { rec.id = records[i].id; records[i] = rec; }
-  else records.push(rec);
+// ---- 保存 ----
+function storeSales(rec) {
+  if (!isAmt(rec)) {   // 数量の記録は「同じ日・同じ作物」を1件にまとめる
+    const i = records.findIndex(r => !isAmt(r) && r.date === rec.date && r.crop === rec.crop);
+    if (i !== -1) { rec.id = records[i].id; records[i] = rec; }
+    else records.push(rec);
+  } else records.push(rec);
   records.sort((a, b) => b.date.localeCompare(a.date));
   saveRec();
 }
-
-function resetForm() {
-  $('inp-note').value = '';
-  $('inp-date').value = todayStr();
-  renderDestCards();
+function storeExpense(rec) {
+  expenses.push(rec);
+  expenses.sort((a, b) => b.date.localeCompare(a.date));
+  saveExp();
 }
 
-function tempSave() {
+function saveCurrent(send) {
   const date = $('inp-date').value;
   if (!date) { alert('日付を入力してください'); return; }
-  const rec = collectRecord(date);
-  if (!rec.destinations.length) { alert('出荷先を1つ以上選んでください'); return; }
-  storeRecord(rec);
-  resetForm();
-  setSync('', '💾 一時保存しました（未送信）');
-  setTimeout(() => setSync('', ''), 3000);
-}
-
-async function confirmSave() {
-  const date = $('inp-date').value;
-  if (!date) { alert('日付を入力してください'); return; }
-  const rec = collectRecord(date);
-  if (!rec.destinations.length) { alert('出荷先を1つ以上選んでください'); return; }
-  rec.sent = true;
-  storeRecord(rec);
-  resetForm();
-  await sendToSheet(rec);
-}
-
-function setSync(cls, msg) {
-  const el = $('sync-status'); if (!el) return;
-  el.className = 'sync-status' + (cls ? ' ' + cls : '');
-  el.textContent = msg;
-}
-
-async function sendToSheet(rec) {
-  const url = settings.gasUrl;
-  if (!url) {
-    const i = records.findIndex(r => r.id === rec.id);
-    if (i !== -1) { records[i].sent = false; saveRec(); }
-    setSync('', '💾 端末に保存しました（Sheets連携は未設定）');
-    setTimeout(() => setSync('', ''), 4000);
-    return;
+  let kind, rec;
+  if (recMode === 'expense') {
+    const amount = Math.round(n($('inp-amount').value));
+    if (!selExpCat) { alert('カテゴリを選んでください'); return; }
+    if (amount <= 0) { alert('金額を入力してください'); return; }
+    kind = 'expense';
+    rec = { id: newId(), date, cat: selExpCat, item: $('inp-item').value.trim(), amount, pay: selExpPay, sent: false };
+  } else if (salesInput === 'amount') {
+    const amount = Math.round(n($('inp-amount').value));
+    if (amount <= 0) { alert('売上金額を入力してください'); return; }
+    kind = 'sales';
+    rec = { id: newId(), date, crop: currentCrop, unit: '', kind: 'amount', destinations: [], total_sales: amount, note: $('inp-note').value.trim(), sent: false };
+  } else {
+    kind = 'sales';
+    rec = collectQtyRecord(date);
+    if (!rec.destinations.length) { alert('出荷先を1つ以上選んでください'); return; }
   }
-  setSync('sending', '⏳ シートに送信中…');
-  const rows = [];
-  (rec.destinations || []).forEach((d, i) => {
-    rows.push({
-      crop: rec.crop, unit: rec.unit,
-      dest: d.name, ship: d.ship, stock: d.stock, sold: d.sold, price: d.price, sales: d.sales,
-      note: i === 0 ? rec.note : ''
-    });
-  });
+  if (send) rec.sent = true;
+  if (kind === 'expense') storeExpense(rec); else storeSales(rec);
+  renderRecord(true);
+  if (send) sendItems([{ kind, rec }]);
+  else toast('💾 一時保存しました（未送信）');
+}
+
+// ================= スプレッドシート送信 =================
+function buildItem(kind, rec) {
+  if (kind === 'expense') {
+    return { kind: 'expense', id: String(rec.id), date: rec.date, cat: rec.cat, item: rec.item || '', amount: rec.amount, pay: rec.pay || '' };
+  }
+  if (isAmt(rec)) {
+    const note = [rec.item, rec.note].filter(Boolean).join(' / ');
+    return { kind: 'sales', mode: 'amount', id: String(rec.id), date: rec.date,
+      rows: [{ crop: rec.crop, unit: '', dest: '(金額のみ)', ship: '', stock: '', sold: '', price: '', sales: rec.total_sales || 0, note }] };
+  }
+  return { kind: 'sales', mode: 'qty', id: String(rec.id), date: rec.date,
+    rows: (rec.destinations || []).map((d, i) => ({
+      crop: rec.crop, unit: rec.unit, dest: d.name, ship: d.ship, stock: d.stock,
+      sold: d.sold, price: d.price, sales: d.sales, note: i === 0 ? rec.note : ''
+    })) };
+}
+
+function postToGas(items) {
+  const name = 'gas-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+  const ifr = document.createElement('iframe');
+  ifr.name = name; ifr.style.display = 'none';
+  document.body.appendChild(ifr);
+  const form = document.createElement('form');
+  form.method = 'POST'; form.action = settings.gasUrl; form.target = name; form.style.display = 'none';
+  const input = document.createElement('input');
+  input.type = 'hidden'; input.name = 'payload';
+  input.value = JSON.stringify({ token: settings.token || '', items });
+  form.appendChild(input);
+  document.body.appendChild(form);
+  form.submit();
+  setTimeout(() => { form.remove(); ifr.remove(); }, 30000);
+}
+
+async function sendItems(list) {
+  if (!settings.gasUrl) {
+    list.forEach(x => { x.rec.sent = false; });
+    saveAll();
+    toast('💾 端末に保存しました（Sheets連携は未設定）');
+    return false;
+  }
+  toast('⏳ 送信中…');
   try {
-    const form = document.createElement('form');
-    form.method = 'POST'; form.action = url; form.target = 'gas-iframe'; form.style.display = 'none';
-    const input = document.createElement('input');
-    input.type = 'hidden'; input.name = 'payload';
-    input.value = JSON.stringify({ date: rec.date, rows });
-    form.appendChild(input);
-    document.body.appendChild(form);
-    form.submit();
-    document.body.removeChild(form);
-    setTimeout(() => setSync('ok', '✅ スプレッドシートに記録しました'), 2000);
+    const items = list.map(x => buildItem(x.kind, x.rec));
+    for (let i = 0; i < items.length; i += SEND_CHUNK) {
+      postToGas(items.slice(i, i + SEND_CHUNK));
+      if (i + SEND_CHUNK < items.length) await sleep(1500);
+    }
+    list.forEach(x => { x.rec.sent = true; });
+    saveAll();
+    setTimeout(() => toast(`✅ ${list.length}件を送信しました`), 1200);
+    return true;
   } catch (e) {
-    const i = records.findIndex(r => r.id === rec.id);
-    if (i !== -1) { records[i].sent = false; saveRec(); }
-    setSync('err', '⚠️ 送信失敗（一時保存済み）');
+    list.forEach(x => { x.rec.sent = false; });
+    saveAll();
+    toast('⚠️ 送信できませんでした（保存済み）');
+    return false;
   }
-  setTimeout(() => setSync('', ''), 5000);
 }
 
-async function sendRecord(id) {
-  const rec = records.find(r => r.id === id); if (!rec) return;
-  rec.sent = true; saveRec();
-  await sendToSheet(rec);
+function unsentList() {
+  return [
+    ...records.filter(r => !r.sent).map(rec => ({ kind: 'sales', rec })),
+    ...expenses.filter(e => !e.sent).map(rec => ({ kind: 'expense', rec }))
+  ];
+}
+async function sendOne(type, id) {
+  const rec = (type === 'e' ? expenses : records).find(r => r.id === id); if (!rec) return;
+  await sendItems([{ kind: type === 'e' ? 'expense' : 'sales', rec }]);
+  renderHistory();
+}
+async function sendUnsent() {
+  const list = unsentList(); if (!list.length) return;
+  if (!settings.gasUrl) { alert('先に設定タブでGASのURLを入力してください'); return; }
+  if (!confirm(`未送信の${list.length}件をスプレッドシートに送ります。よろしいですか？`)) return;
+  await sendItems(list);
   renderHistory();
 }
 
-// ---- 集計 ----
-function updateSummary() {
-  const today = todayStr();
-  const w = new Date(); w.setDate(w.getDate() - 6);
-  const weekStr = dateStr(w);
-  const cropFilter = sumSel === -1 ? null : settings.crops[sumSel]?.name;
+// ================= 集計 =================
+function selSum(i) { sumSel = i; updateSummary(); }
+function selPeriod(i) { sumPeriod = PERIODS[i]; sumOff = 0; updateSummary(); }
+function navPeriod(d) { sumOff += d; updateSummary(); }
 
-  const agg = pred => {
-    const list = records.filter(r => pred(r) && (!cropFilter || r.crop === cropFilter));
-    const cropMap = {}, destMap = {};
-    let tt = 0;
-    list.forEach(r => {
-      const key = r.crop;
-      if (!cropMap[key]) cropMap[key] = { unit: r.unit, sold: 0, sales: 0 };
-      tt += r.total_sales || 0;
-      (r.destinations || []).forEach(d => {
-        cropMap[key].sold = r2(cropMap[key].sold + (d.sold || 0));
-        cropMap[key].sales += d.sales || 0;
-        if (!destMap[d.name]) destMap[d.name] = { sold: 0, sales: 0 };
-        destMap[d.name].sold = r2(destMap[d.name].sold + (d.sold || 0));
-        destMap[d.name].sales += d.sales || 0;
-      });
-    });
-    return { cropMap, destMap, tt };
-  };
-
-  const block = (id, data, isToday) => {
-    const ym = v => v > 0 ? yen(v) : (isToday ? '—' : '¥0');
-    let html = '';
-    const crops = Object.entries(data.cropMap);
-    if (!crops.length) { $(id).innerHTML = '<div class="s-lbl" style="text-align:center;padding:6px 0;">記録なし</div>'; return; }
-    if (cropFilter) {
-      const c = data.cropMap[cropFilter];
-      const u = c.unit;
-      html += `
-        <div class="s-row"><span class="s-lbl">販売合計</span><span class="s-val blue">${c.sold} ${esc(u)}</span></div>
-        <div class="s-divider"></div>`;
-      Object.entries(data.destMap).forEach(([name, d]) => {
-        html += `
-          <div class="s-row"><span class="s-lbl">📦 ${esc(name)} 販売</span><span class="s-val blue">${d.sold} ${esc(u)}</span></div>
-          <div class="s-row"><span class="s-lbl">📦 ${esc(name)} 売上</span><span class="s-val gold">${ym(d.sales)}</span></div>`;
-      });
-    } else {
-      crops.forEach(([name, c]) => {
-        html += `
-          <div class="s-row"><span class="s-lbl">🌱 ${esc(name)}　販売</span><span class="s-val blue">${c.sold} ${esc(c.unit)}</span></div>
-          <div class="s-row"><span class="s-lbl">🌱 ${esc(name)}　売上</span><span class="s-val gold">${ym(c.sales)}</span></div>`;
-      });
-      html += '<div class="s-divider"></div>';
-      Object.entries(data.destMap).forEach(([name, d]) => {
-        html += `<div class="s-row"><span class="s-lbl">📦 ${esc(name)} 売上</span><span class="s-val gold">${ym(d.sales)}</span></div>`;
-      });
-    }
-    html += `<div class="s-divider"></div>
-      <div class="s-row"><span class="s-lbl">売上合計</span><span class="s-val gold">${ym(data.tt)}</span></div>`;
-    $(id).innerHTML = html;
-  };
-
-  block('sum-today', agg(r => r.date === today), true);
-  block('sum-week', agg(r => r.date >= weekStr), false);
-  block('sum-total', agg(() => true), false);
+function periodBounds() {
+  const now = new Date();
+  if (sumPeriod === 'today') return { from: todayStr(), to: todayStr(), label: '本日' };
+  if (sumPeriod === 'week') { const w = new Date(); w.setDate(w.getDate() - 6); return { from: dateStr(w), to: todayStr(), label: '直近7日' }; }
+  if (sumPeriod === 'month') {
+    const d = new Date(now.getFullYear(), now.getMonth() + sumOff, 1);
+    return { from: dateStr(d), to: dateStr(new Date(d.getFullYear(), d.getMonth() + 1, 0)), label: `${d.getFullYear()}年${d.getMonth() + 1}月` };
+  }
+  if (sumPeriod === 'year') {
+    const y = now.getFullYear() + sumOff;
+    return { from: `${y}-01-01`, to: `${y}-12-31`, label: `${y}年` };
+  }
+  return { from: '0000-00-00', to: '9999-99-99', label: '全期間' };
 }
 
-// ---- 履歴 ----
+function updateSummary() {
+  const crops = allCropNames();
+  if (sumSel > crops.length) sumSel = 0;
+  const cropKey = sumSel === 0 ? null : crops[sumSel - 1];
+  renderChipRow('sum-chips', ['すべて', ...crops], sumSel, 'selSum');
+  renderChipRow('sum-period', PERIOD_LABELS, PERIODS.indexOf(sumPeriod), 'selPeriod', true);
+  const pb = periodBounds();
+  const hasNav = sumPeriod === 'month' || sumPeriod === 'year';
+  $('sum-nav').innerHTML =
+    (hasNav ? '<button class="nav-btn" onclick="navPeriod(-1)">‹</button>' : '') +
+    `<div class="nav-label">${esc(pb.label)}</div>` +
+    (hasNav ? '<button class="nav-btn" onclick="navPeriod(1)">›</button>' : '');
+
+  const inR = r => r.date >= pb.from && r.date <= pb.to;
+  const S = records.filter(r => inR(r) && (!cropKey || r.crop === cropKey));
+  const E = cropKey ? [] : expenses.filter(inR);
+  const sTotal = S.reduce((a, r) => a + (r.total_sales || 0), 0);
+  const eTotal = E.reduce((a, e) => a + (e.amount || 0), 0);
+  const bal = sTotal - eTotal;
+
+  let html = cropKey
+    ? `<div class="sum-cards one"><div class="sum-card"><div class="l">売上</div><div class="v gold">${yen(sTotal)}</div></div></div>`
+    : `<div class="sum-cards">
+         <div class="sum-card"><div class="l">売上</div><div class="v gold">${yen(sTotal)}</div></div>
+         <div class="sum-card"><div class="l">支出</div><div class="v exp">${yen(eTotal)}</div></div>
+         <div class="sum-card"><div class="l">収支</div><div class="v ${bal < 0 ? 'exp' : 'blue'}">${yenS(bal)}</div></div>
+       </div>`;
+
+  // 売上の内訳
+  html += '<div class="sum-section"><h2>売上の内訳</h2><div class="card" style="margin:0;">';
+  if (!S.length) html += '<div class="s-lbl" style="text-align:center;padding:6px 0;color:var(--text-muted);font-weight:500;">売上なし</div>';
+  else if (!cropKey) {
+    const map = {};
+    S.forEach(r => {
+      const m = map[r.crop] || (map[r.crop] = { unit: '', sold: 0, sales: 0, amtOnly: 0 });
+      m.sales += r.total_sales || 0;
+      if (isAmt(r)) m.amtOnly += r.total_sales || 0;
+      else { if (r.unit) m.unit = r.unit; (r.destinations || []).forEach(d => { m.sold = r2(m.sold + (d.sold || 0)); }); }
+    });
+    html += Object.entries(map).sort((a, b) => b[1].sales - a[1].sales).map(([name, m]) => {
+      const sub = [m.sold > 0 ? `販売 ${m.sold} ${esc(m.unit)}` : '', m.amtOnly > 0 ? `金額のみ ${yen(m.amtOnly)}` : ''].filter(Boolean).join('　');
+      return `<div class="s-row"><span class="s-lbl">🌱 ${esc(name)}${sub ? `<small>${sub}</small>` : ''}</span><span class="s-val gold">${yen(m.sales)}</span></div>`;
+    }).join('');
+  } else {
+    const dm = {}; let amtOnly = 0, unit = '';
+    S.forEach(r => {
+      if (isAmt(r)) { amtOnly += r.total_sales || 0; return; }
+      if (r.unit) unit = r.unit;
+      (r.destinations || []).forEach(d => {
+        const m = dm[d.name] || (dm[d.name] = { sold: 0, sales: 0 });
+        m.sold = r2(m.sold + (d.sold || 0)); m.sales += d.sales || 0;
+      });
+    });
+    html += Object.entries(dm).map(([name, m]) =>
+      `<div class="s-row"><span class="s-lbl">📦 ${esc(name)}<small>販売 ${m.sold} ${esc(unit)}</small></span><span class="s-val gold">${yen(m.sales)}</span></div>`).join('');
+    if (amtOnly > 0) html += `<div class="s-row"><span class="s-lbl">金額のみの記録<small>出荷先・数量なし</small></span><span class="s-val gold">${yen(amtOnly)}</span></div>`;
+  }
+  html += '</div></div>';
+
+  // 支出の内訳
+  if (!cropKey) {
+    html += '<div class="sum-section"><h2>支出の内訳</h2><div class="card" style="margin:0;">';
+    if (!E.length) html += '<div class="s-lbl" style="text-align:center;padding:6px 0;color:var(--text-muted);font-weight:500;">支出なし</div>';
+    else {
+      const cm = {};
+      E.forEach(e => { cm[e.cat] = (cm[e.cat] || 0) + (e.amount || 0); });
+      const order = [...settings.expCats, ...Object.keys(cm).filter(c => !settings.expCats.includes(c))];
+      html += order.filter(c => cm[c]).map(c =>
+        `<div class="s-row"><span class="s-lbl">${esc(c)}</span><span class="s-val exp">${yen(cm[c])}</span></div>`).join('');
+    }
+    html += '</div></div>';
+  } else {
+    html += '<div class="s-note">支出は作物ごとには分けていません。支出と収支は「すべて」で表示されます。</div>';
+  }
+  $('sum-body').innerHTML = html;
+}
+
+// ================= 履歴 =================
 function fmtDate(s) {
   const d = new Date(s + 'T00:00:00');
   return `${d.getMonth()+1}/${d.getDate()}（${'日月火水木金土'[d.getDay()]}）`;
 }
+function selHist(i) { histSel = i; renderHistory(); }
 
 function renderHistory() {
-  const cropFilter = histSel === -1 ? null : settings.crops[histSel]?.name;
-  const list = records.filter(r => !cropFilter || r.crop === cropFilter);
-  const el = $('log-list');
-  if (!list.length) { el.innerHTML = '<div class="empty"><div class="ico">🌱</div>まだ記録がありません</div>'; return; }
-  el.innerHTML = list.map(r => `
-    <div class="log-item ${r.sent ? '' : 'unsent'}">
-      <div class="log-header">
-        <div class="log-date">
-          ${fmtDate(r.date)}<span class="crop-badge">${esc(r.crop)}</span>${r.sent ? '' : '<span class="unsent-badge">未送信</span>'}
-        </div>
-        <div class="log-total-sales">${yen(r.total_sales || 0)}</div>
-      </div>
+  const crops = allCropNames();
+  const labels = ['すべて', '支出', ...crops];
+  if (histSel >= labels.length) histSel = 0;
+  renderChipRow('hist-chips', labels, histSel, 'selHist');
+  const key = histSel === 0 ? 'all' : histSel === 1 ? 'exp' : crops[histSel - 2];
+
+  const items = [];
+  if (key !== 'exp') records.filter(r => key === 'all' || r.crop === key).forEach(r => items.push({ t: 's', r }));
+  if (key === 'all' || key === 'exp') expenses.forEach(r => items.push({ t: 'e', r }));
+  items.sort((a, b) => b.r.date.localeCompare(a.r.date) || (b.r.id - a.r.id));
+
+  const unsent = unsentList().length;
+  let html = unsent > 0
+    ? `<div class="bulk-bar"><span>未送信 ${unsent}件</span><button class="btn-send" onclick="sendUnsent()">📤 まとめて送る</button></div>` : '';
+
+  if (!items.length) { $('log-list').innerHTML = html + '<div class="empty"><div class="ico">🌱</div>まだ記録がありません</div>'; return; }
+
+  html += items.map(({ t, r }) => {
+    const unsentBadge = r.sent ? '' : '<span class="unsent-badge">未送信</span>';
+    const sendBtn = r.sent ? '' : `<button class="btn-send" onclick="sendOne('${t}',${r.id})">📤 送信</button>`;
+    const actions = `<div class="log-actions">
+        <button class="btn-edit" onclick="openEdit('${t}',${r.id})">編集</button>${sendBtn}
+        <button class="btn-del" onclick="openDelete('${t}',${r.id})">削除</button></div>`;
+    if (t === 'e') {
+      return `<div class="log-item ${r.sent ? '' : 'unsent'}">
+        <div class="log-header"><div class="log-date">${fmtDate(r.date)}<span class="exp-badge">${esc(r.cat)}</span>${unsentBadge}</div>
+          <div class="log-total-sales exp">−${yen(r.amount)}</div></div>
+        <div class="log-line">${esc(r.item) || '—'}${r.pay ? `<span class="amt-badge">${esc(r.pay)}</span>` : ''}</div>
+        ${actions}</div>`;
+    }
+    if (isAmt(r)) {
+      return `<div class="log-item ${r.sent ? '' : 'unsent'}">
+        <div class="log-header"><div class="log-date">${fmtDate(r.date)}<span class="crop-badge">${esc(r.crop)}</span><span class="amt-badge">金額のみ</span>${unsentBadge}</div>
+          <div class="log-total-sales">${yen(r.total_sales || 0)}</div></div>
+        ${r.item ? `<div class="log-line">${esc(r.item)}</div>` : ''}
+        ${r.note ? `<div class="log-note">📝 ${esc(r.note)}</div>` : ''}
+        ${actions}</div>`;
+    }
+    return `<div class="log-item ${r.sent ? '' : 'unsent'}">
+      <div class="log-header"><div class="log-date">${fmtDate(r.date)}<span class="crop-badge">${esc(r.crop)}</span>${unsentBadge}</div>
+        <div class="log-total-sales">${yen(r.total_sales || 0)}</div></div>
       <div class="log-dest-rows">
         ${(r.destinations || []).map(d => `
           <div class="log-dest-row">
@@ -680,42 +934,65 @@ function renderHistory() {
           </div>`).join('')}
       </div>
       ${r.note ? `<div class="log-note">📝 ${esc(r.note)}</div>` : ''}
-      <div class="log-actions">
-        <button class="btn-edit" onclick="openEdit(${r.id})">編集</button>
-        ${!r.sent ? `<button class="btn-send" onclick="sendRecord(${r.id})">📤 送信</button>` : ''}
-        <button class="btn-del" onclick="openDelete(${r.id})">削除</button>
-      </div>
-    </div>`).join('');
+      ${actions}</div>`;
+  }).join('');
+  $('log-list').innerHTML = html;
 }
 
-// ---- 編集 ----
-function openEdit(id) {
-  const r = records.find(r => r.id === id); if (!r) return;
-  $('edit-id').value = id;
-  $('edit-title').textContent = `✏️ 記録を編集（${r.crop}）`;
-  $('edit-date').value = r.date;
-  $('edit-note').value = r.note || '';
+// ================= 編集 =================
+function optList(values, current) {
+  return [...new Set([...values, current].filter(v => v !== undefined && v !== null))]
+    .map(v => `<option value="${esc(v)}"${v === current ? ' selected' : ''}>${esc(v || '（なし）')}</option>`).join('');
+}
 
-  const saved = r.destinations || [];
-  editDestNames = [...new Set([...saved.map(d => d.name), ...settings.destinations])];
-  const defPrice = cropObj(r.crop)?.price ?? 0;
-
-  $('edit-dest-sections').innerHTML = editDestNames.map((name, j) => {
-    const e = saved.find(d => d.name === name);
-    return `
-      <div class="edit-dest-section">
-        <div class="edit-dest-title">📦 ${esc(name)}</div>
-        <div class="grid2 field">
-          <div><label class="lbl">出荷 (${esc(r.unit)})</label><input type="number" id="ed-${j}-ship" min="0" step="any" value="${e?.ship ?? ''}" oninput="editCalc(${j})"></div>
-          <div><label class="lbl">残数 (${esc(r.unit)})</label><input type="number" id="ed-${j}-stock" min="0" step="any" value="${e?.stock ?? ''}" oninput="editCalc(${j})"></div>
-        </div>
-        <div class="grid2 field">
-          <div><label class="lbl">販売</label><input type="number" id="ed-${j}-sold" class="readonly-val" readonly value="${e?.sold ?? ''}"></div>
-          <div><label class="lbl">単価</label><input type="number" id="ed-${j}-price" min="0" step="any" value="${e?.price ?? defPrice}" oninput="editCalc(${j})"></div>
-        </div>
-        <div class="field"><label class="lbl">売上</label><input type="number" id="ed-${j}-sales" class="readonly-val" readonly value="${e?.sales ?? ''}"></div>
-      </div>`;
-  }).join('');
+function openEdit(t, id) {
+  if (t === 'e') {
+    const e = expenses.find(x => x.id === id); if (!e) return;
+    editCtx = { type: 'exp', id };
+    $('edit-title').textContent = '✏️ 支出を編集';
+    $('edit-body').innerHTML = `
+      <div class="field"><label class="lbl">日付</label><input type="date" id="ed-date" value="${esc(e.date)}"></div>
+      <div class="field"><label class="lbl">カテゴリ</label><select id="ed-cat">${optList(settings.expCats, e.cat)}</select></div>
+      <div class="field"><label class="lbl">品目・店名</label><input type="text" id="ed-item" value="${esc(e.item)}"></div>
+      <div class="field"><label class="lbl">金額 (円)</label><input type="number" id="ed-amount" min="0" step="1" value="${e.amount}"></div>
+      <div class="field"><label class="lbl">支払い方法</label><select id="ed-pay">${optList(['', ...settings.payMethods], e.pay || '')}</select></div>`;
+  } else {
+    const r = records.find(x => x.id === id); if (!r) return;
+    if (isAmt(r)) {
+      editCtx = { type: 'amount', id };
+      $('edit-title').textContent = '✏️ 売上（金額のみ）を編集';
+      $('edit-body').innerHTML = `
+        <div class="field"><label class="lbl">日付</label><input type="date" id="ed-date" value="${esc(r.date)}"></div>
+        <div class="field"><label class="lbl">作物</label><select id="ed-crop">${optList([...allCropNames(), 'その他'], r.crop)}</select></div>
+        <div class="field"><label class="lbl">売上金額 (円)</label><input type="number" id="ed-amount" min="0" step="1" value="${r.total_sales || 0}"></div>
+        <div class="field"><label class="lbl">内容</label><input type="text" id="ed-item" value="${esc(r.item || '')}"></div>
+        <div class="field"><label class="lbl">メモ</label><textarea id="ed-note">${esc(r.note || '')}</textarea></div>`;
+    } else {
+      const saved = r.destinations || [];
+      const destNames = [...new Set([...saved.map(d => d.name), ...settings.destinations])];
+      editCtx = { type: 'qty', id, destNames };
+      const defPrice = cropObj(r.crop)?.price ?? 0;
+      $('edit-title').textContent = `✏️ 売上を編集（${r.crop}）`;
+      $('edit-body').innerHTML = `
+        <div class="field"><label class="lbl">日付</label><input type="date" id="ed-date" value="${esc(r.date)}"></div>
+        ${destNames.map((name, j) => {
+          const e = saved.find(d => d.name === name);
+          return `<div class="edit-dest-section">
+            <div class="edit-dest-title">📦 ${esc(name)}</div>
+            <div class="grid2 field">
+              <div><label class="lbl">出荷 (${esc(r.unit)})</label><input type="number" id="ed-${j}-ship" min="0" step="any" value="${e?.ship ?? ''}" oninput="editCalc(${j})"></div>
+              <div><label class="lbl">残数 (${esc(r.unit)})</label><input type="number" id="ed-${j}-stock" min="0" step="any" value="${e?.stock ?? ''}" oninput="editCalc(${j})"></div>
+            </div>
+            <div class="grid2 field">
+              <div><label class="lbl">販売</label><input type="number" id="ed-${j}-sold" class="readonly-val" readonly value="${e?.sold ?? ''}"></div>
+              <div><label class="lbl">単価</label><input type="number" id="ed-${j}-price" min="0" step="any" value="${e?.price ?? defPrice}" oninput="editCalc(${j})"></div>
+            </div>
+            <div class="field"><label class="lbl">売上</label><input type="number" id="ed-${j}-sales" class="readonly-val" readonly value="${e?.sales ?? ''}"></div>
+          </div>`;
+        }).join('')}
+        <div class="field" style="margin-top:12px;"><label class="lbl">メモ</label><textarea id="ed-note">${esc(r.note || '')}</textarea></div>`;
+    }
+  }
   $('edit-overlay').classList.add('open');
 }
 
@@ -728,55 +1005,73 @@ function editCalc(j) {
   $(`ed-${j}-sales`).value = Math.round(sold * price);
 }
 
-function updateRecord(shouldSend) {
-  const id = parseInt($('edit-id').value);
-  const idx = records.findIndex(r => r.id === id); if (idx === -1) return;
-  const old = records[idx];
-  const date = $('edit-date').value;
+function saveEdit(shouldSend) {
+  if (!editCtx) return;
+  const date = $('ed-date').value;
   if (!date) { alert('日付を入力してください'); return; }
-  if (records.some(r => r.id !== id && r.date === date && r.crop === old.crop)) {
-    alert(`${fmtDate(date)} の「${old.crop}」の記録がすでにあります`); return;
-  }
-  const destData = [];
-  editDestNames.forEach((name, j) => {
-    const shipV = $(`ed-${j}-ship`).value, stockV = $(`ed-${j}-stock`).value;
-    if (shipV !== '' || stockV !== '') {
-      const ship = n(shipV), stock = n(stockV), price = n($(`ed-${j}-price`).value);
-      const sold = Math.max(0, r2(ship - stock));
-      destData.push({ name, ship, stock, sold, price, sales: Math.round(sold * price) });
+  let kind, rec;
+
+  if (editCtx.type === 'exp') {
+    const idx = expenses.findIndex(x => x.id === editCtx.id); if (idx === -1) return;
+    const amount = Math.round(n($('ed-amount').value));
+    if (amount <= 0) { alert('金額を入力してください'); return; }
+    expenses[idx] = { ...expenses[idx], date, cat: $('ed-cat').value, item: $('ed-item').value.trim(), amount, pay: $('ed-pay').value, sent: shouldSend };
+    expenses.sort((a, b) => b.date.localeCompare(a.date));
+    saveExp(); kind = 'expense'; rec = expenses.find(x => x.id === editCtx.id);
+  } else {
+    const idx = records.findIndex(x => x.id === editCtx.id); if (idx === -1) return;
+    const old = records[idx];
+    if (editCtx.type === 'amount') {
+      const amount = Math.round(n($('ed-amount').value));
+      if (amount <= 0) { alert('売上金額を入力してください'); return; }
+      records[idx] = { ...old, date, crop: $('ed-crop').value, total_sales: amount, item: $('ed-item').value.trim(), note: $('ed-note').value.trim(), sent: shouldSend };
+    } else {
+      if (records.some(r => r.id !== old.id && !isAmt(r) && r.date === date && r.crop === old.crop)) {
+        alert(`${fmtDate(date)} の「${old.crop}」の記録がすでにあります`); return;
+      }
+      const destData = [];
+      editCtx.destNames.forEach((name, j) => {
+        const shipV = $(`ed-${j}-ship`).value, stockV = $(`ed-${j}-stock`).value;
+        if (shipV !== '' || stockV !== '') {
+          const ship = n(shipV), stock = n(stockV), price = n($(`ed-${j}-price`).value);
+          const sold = Math.max(0, r2(ship - stock));
+          destData.push({ name, ship, stock, sold, price, sales: Math.round(sold * price) });
+        }
+      });
+      if (!destData.length) { alert('出荷先を1つ以上入力してください'); return; }
+      records[idx] = { ...old, date, destinations: destData, total_sales: destData.reduce((s, d) => s + d.sales, 0), note: $('ed-note').value.trim(), sent: shouldSend };
     }
-  });
-  if (!destData.length) { alert('出荷先を1つ以上入力してください'); return; }
-  records[idx] = {
-    ...old, date,
-    destinations: destData,
-    total_sales: destData.reduce((s, d) => s + d.sales, 0),
-    note: $('edit-note').value.trim(),
-    sent: shouldSend
-  };
-  records.sort((a, b) => b.date.localeCompare(a.date));
-  saveRec();
+    records.sort((a, b) => b.date.localeCompare(a.date));
+    saveRec(); kind = 'sales'; rec = records.find(x => x.id === editCtx.id);
+  }
   closeModal('edit-overlay');
   renderHistory();
-  if (shouldSend) sendToSheet(records.find(r => r.id === id));
+  if (shouldSend) sendItems([{ kind, rec }]).then(renderHistory);
 }
 
-// ---- 削除 ----
-function openDelete(id) {
-  const r = records.find(r => r.id === id); if (!r) return;
-  deleteTargetId = id;
-  $('del-text').textContent = `${fmtDate(r.date)} の「${r.crop}」の記録を削除しますか？（元に戻せません）`;
+// ================= 削除 =================
+function openDelete(t, id) {
+  const r = (t === 'e' ? expenses : records).find(x => x.id === id); if (!r) return;
+  deleteTarget = { t, id };
+  const what = t === 'e' ? `支出「${r.cat}」` : `売上「${r.crop}」`;
+  $('del-text').textContent = `${fmtDate(r.date)} の${what}の記録を削除しますか？（元に戻せません。スプレッドシートに送信済みの行は消えません）`;
   $('del-overlay').classList.add('open');
 }
 function confirmDelete() {
-  records = records.filter(r => r.id !== deleteTargetId);
-  saveRec(); closeModal('del-overlay'); renderHistory();
+  if (!deleteTarget) return;
+  if (deleteTarget.t === 'e') { expenses = expenses.filter(x => x.id !== deleteTarget.id); saveExp(); }
+  else { records = records.filter(x => x.id !== deleteTarget.id); saveRec(); }
+  closeModal('del-overlay'); renderHistory();
 }
 function closeModal(id) { $(id).classList.remove('open'); }
+document.querySelectorAll('.overlay').forEach(el =>
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); })
+);
 
-// ---- 設定 ----
+// ================= 設定 =================
 function renderSettings() {
   $('set-gas-url').value = settings.gasUrl || '';
+  $('set-token').value = settings.token || '';
   $('crop-settings-list').innerHTML = settings.crops.length ? settings.crops.map((c, i) => `
     <div class="item-row">
       <div class="item-name">${esc(c.name)}</div>
@@ -784,11 +1079,14 @@ function renderSettings() {
       <div style="text-align:center;"><div class="mini-lbl">単価</div><input type="number" class="mini-input" min="0" step="any" value="${c.price}" onchange="editCrop(${i},'price',this.value)"></div>
       <button class="btn-rm" onclick="removeCrop(${i})">削除</button>
     </div>`).join('') : '<div class="set-sub">作物がありません</div>';
-  $('dest-settings-list').innerHTML = settings.destinations.length ? settings.destinations.map((name, i) => `
-    <div class="item-row">
-      <div class="item-name">${esc(name)}</div>
-      <button class="btn-rm" onclick="removeDest(${i})">削除</button>
-    </div>`).join('') : '<div class="set-sub">出荷先がありません</div>';
+  const simple = (id, key) => {
+    $(id).innerHTML = settings[key].length ? settings[key].map((name, i) => `
+      <div class="item-row"><div class="item-name">${esc(name)}</div>
+      <button class="btn-rm" onclick="removeFrom('${key}',${i})">削除</button></div>`).join('') : '<div class="set-sub">なし</div>';
+  };
+  simple('dest-settings-list', 'destinations');
+  simple('cat-settings-list', 'expCats');
+  simple('pay-settings-list', 'payMethods');
 }
 
 function editCrop(i, key, val) {
@@ -811,25 +1109,102 @@ function removeCrop(i) {
   const c = settings.crops[i];
   if (!confirm(`「${c.name}」を作物リストから外しますか？\n過去の記録は履歴に残ります。`)) return;
   settings.crops.splice(i, 1);
-  sumSel = -1; histSel = -1;
+  sumSel = 0; histSel = 0;
   saveCfg(); renderSettings(); renderRecord();
 }
-function addDest() {
-  const name = $('new-dest-name').value.trim();
-  if (!name) { alert('出荷先名を入力してください'); return; }
-  if (settings.destinations.includes(name)) { alert('同じ名前の出荷先がすでにあります'); return; }
-  settings.destinations.push(name);
-  saveCfg(); $('new-dest-name').value = '';
+function addTo(key, inputId) {
+  const name = $(inputId).value.trim();
+  if (!name) { alert('名前を入力してください'); return; }
+  if (settings[key].includes(name)) { alert('同じ名前がすでにあります'); return; }
+  settings[key].push(name);
+  saveCfg(); $(inputId).value = '';
   renderSettings(); renderRecord();
 }
-function removeDest(i) {
-  if (!confirm(`「${settings.destinations[i]}」を出荷先リストから外しますか？\n過去の記録は履歴に残ります。`)) return;
-  settings.destinations.splice(i, 1);
+function removeFrom(key, i) {
+  if (!confirm(`「${settings[key][i]}」をリストから外しますか？\n過去の記録は履歴に残ります。`)) return;
+  const [gone] = settings[key].splice(i, 1);
+  if (key === 'expCats' && selExpCat === gone) selExpCat = '';
+  if (key === 'payMethods' && selExpPay === gone) selExpPay = '';
   saveCfg(); renderSettings(); renderRecord();
 }
-function saveSettings() { settings.gasUrl = $('set-gas-url').value.trim(); saveCfg(); }
+function saveSettings() {
+  settings.gasUrl = $('set-gas-url').value.trim();
+  settings.token = $('set-token').value.trim();
+  saveCfg();
+}
 
-// ---- スワイプでタブ移動 ----
+// ================= 家計簿からの取り込み =================
+function setStatus(id, cls, msg) {
+  const el = $(id); el.className = 'sync-status' + (cls ? ' ' + cls : ''); el.textContent = msg;
+}
+
+function guessCrop(item) {
+  const t = (item || '').trim();
+  const known = allCropNames().find(c => t.includes(c));
+  if (known) return known;
+  const m = t.match(/^(.{1,12}?)\s*の?\s*(販売|売上|売り上げ|出荷|収入)/);
+  if (m && m[1].trim()) return m[1].trim();
+  return 'その他';
+}
+
+function importFromKakeibo() {
+  let raw = null;
+  try { raw = localStorage.getItem(KAKEIBO_KEY); } catch (e) {}
+  if (!raw) {
+    setStatus('kakeibo-status', 'err', '⚠️ この端末・このブラウザに家計簿のデータが見つかりません。家計簿アプリと同じサイト・同じブラウザで開いているか確認してください。見つからないときは「ファイルから」を使います。');
+    return;
+  }
+  try { applyKakeiboImport(JSON.parse(raw)); }
+  catch (e) { setStatus('kakeibo-status', 'err', '⚠️ 家計簿のデータを読み取れませんでした'); }
+}
+
+function importKakeiboFile(ev) {
+  const file = ev.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try { const o = JSON.parse(reader.result); applyKakeiboImport(o.data && (o.data.farmIncomes || o.data.farmExpenses) ? o.data : o); }
+    catch (e) { setStatus('kakeibo-status', 'err', '⚠️ ファイルを読み取れませんでした'); }
+  };
+  reader.readAsText(file);
+  ev.target.value = '';
+}
+
+function applyKakeiboImport(src) {
+  const incomes = Array.isArray(src.farmIncomes) ? src.farmIncomes : [];
+  const exps = Array.isArray(src.farmExpenses) ? src.farmExpenses : [];
+  if (!incomes.length && !exps.length) { setStatus('kakeibo-status', 'err', '⚠️ 農業の売上・支出のデータがありませんでした'); return; }
+  const haveS = new Set(records.filter(r => r.src === 'kakeibo').map(r => String(r.srcId)));
+  const haveE = new Set(expenses.filter(r => r.src === 'kakeibo').map(r => String(r.srcId)));
+  const valid = o => o && /^\d{4}-\d{2}-\d{2}$/.test(o.date || '') && Math.round(n(o.amount)) > 0;
+  const newInc = incomes.filter(i => valid(i) && !haveS.has(String(i.id)));
+  const newExp = exps.filter(e => valid(e) && !haveE.has(String(e.id)));
+  const skipped = (incomes.length + exps.length) - newInc.length - newExp.length;
+  if (!newInc.length && !newExp.length) { setStatus('kakeibo-status', 'ok', `✅ 新しく取り込むデータはありません（取り込み済み・対象外 ${skipped}件）`); return; }
+  if (!confirm(`家計簿の農業データから、売上${newInc.length}件・支出${newExp.length}件を取り込みます。\n（家計簿のデータは変更しません。取り込み済みの${skipped}件はスキップします）\nよろしいですか？`)) {
+    setStatus('kakeibo-status', '', 'キャンセルしました'); return;
+  }
+  newInc.forEach(i => {
+    records.push({
+      id: newId(), date: i.date, crop: guessCrop(i.item), unit: '', kind: 'amount', destinations: [],
+      total_sales: Math.round(n(i.amount)), item: (i.item || '').trim(),
+      note: i.cat && i.cat !== 'その他' ? `家計簿カテゴリ：${i.cat}` : '',
+      sent: false, src: 'kakeibo', srcId: String(i.id)
+    });
+  });
+  newExp.forEach(e => {
+    const cat = e.cat || '雑費';
+    if (!settings.expCats.includes(cat)) settings.expCats.push(cat);
+    if (e.pay && !settings.payMethods.includes(e.pay)) settings.payMethods.push(e.pay);
+    expenses.push({ id: newId(), date: e.date, cat, item: (e.item || '').trim(), amount: Math.round(n(e.amount)), pay: e.pay || '', sent: false, src: 'kakeibo', srcId: String(e.id) });
+  });
+  records.sort((a, b) => b.date.localeCompare(a.date));
+  expenses.sort((a, b) => b.date.localeCompare(a.date));
+  saveAll(); saveCfg();
+  renderSettings(); renderRecord();
+  setStatus('kakeibo-status', 'ok', `✅ 売上${newInc.length}件・支出${newExp.length}件を取り込みました。履歴で確認できます。`);
+}
+
+// ================= スワイプでタブ移動 =================
 (function setupSwipe() {
   let sx = 0, sy = 0, st = 0, tracking = false;
   const blocked = el => !!(el && el.closest && el.closest('.chips, input, textarea, select, .overlay, .tabs'));
@@ -849,17 +1224,11 @@ function saveSettings() { settings.gasUrl = $('set-gas-url').value.trim(); saveC
   }, { passive: true });
 })();
 
-// ---- バックアップ ----
-function setBackupStatus(cls, msg) {
-  const el = $('backup-status');
-  el.className = 'sync-status' + (cls ? ' ' + cls : '');
-  el.textContent = msg;
-}
-
+// ================= バックアップ =================
 function exportData() {
   const payload = {
-    app: APP_NAME, version: 1, exportedAt: new Date().toISOString(),
-    data: { records, settings }
+    app: APP_NAME, version: 2, exportedAt: new Date().toISOString(),
+    data: { records, expenses, settings }
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -867,7 +1236,7 @@ function exportData() {
   a.download = `${APP_NAME}_${todayStr().replace(/-/g, '')}.json`;
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  setBackupStatus('ok', `✅ ${a.download} を保存しました`);
+  setStatus('backup-status', 'ok', `✅ ${a.download} を保存しました`);
 }
 
 function importData(ev) {
@@ -876,21 +1245,20 @@ function importData(ev) {
   reader.onload = () => {
     try {
       const obj = JSON.parse(reader.result);
-      if (obj.app !== APP_NAME || !obj.data || !Array.isArray(obj.data.records) || !obj.data.settings) {
-        throw new Error('format');
-      }
-      const cnt = obj.data.records.length;
-      if (!confirm(`現在のデータを上書きして、バックアップ（記録${cnt}件）を読み込みます。よろしいですか？`)) {
-        setBackupStatus('', 'キャンセルしました'); return;
+      if (obj.app !== APP_NAME || !obj.data || !Array.isArray(obj.data.records) || !obj.data.settings) throw new Error('format');
+      const exps = Array.isArray(obj.data.expenses) ? obj.data.expenses : [];
+      if (!confirm(`現在のデータを上書きして、バックアップ（売上${obj.data.records.length}件・支出${exps.length}件）を読み込みます。よろしいですか？`)) {
+        setStatus('backup-status', '', 'キャンセルしました'); return;
       }
       records = obj.data.records;
+      expenses = exps;
       settings = Object.assign(DEFAULT_CFG(), obj.data.settings);
-      saveRec(); saveCfg();
-      currentCrop = settings.crops[0]?.name || null; sumSel = -1; histSel = -1;
-      renderSettings(); renderRecord();
-      setBackupStatus('ok', `✅ 読み込みました（記録${cnt}件）`);
+      saveAll(); saveCfg();
+      currentCrop = settings.crops[0]?.name || null; sumSel = 0; histSel = 0;
+      renderSettings(); renderRecord(true);
+      setStatus('backup-status', 'ok', `✅ 読み込みました（売上${records.length}件・支出${expenses.length}件）`);
     } catch (e) {
-      setBackupStatus('err', '⚠️ このアプリのバックアップファイルではありません');
+      setStatus('backup-status', 'err', '⚠️ このアプリのバックアップファイルではありません');
     }
   };
   reader.readAsText(file);
