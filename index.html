@@ -30,9 +30,9 @@
     --orange: #8a6a1f;
     --orange-pale: #fff6df;
     --orange-border: #e3cf9c;
-    --exp: #a8442f;
-    --exp-pale: #fbeee8;
-    --exp-border: #e8c2b4;
+    --exp: #3f7a55;
+    --exp-pale: #e9f2e3;
+    --exp-border: #bcd8c3;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: 'Zen Kaku Gothic New', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 64px; }
@@ -81,6 +81,15 @@
   .sum-ref { margin: 8px 14px 0; padding: 9px 12px; border: 1px dashed var(--border); border-radius: 10px; font-size: 0.78rem; color: var(--text-muted); font-weight: 600; line-height: 1.6; }
   .sum-ref b { font-family: 'Nunito', sans-serif; color: var(--gold); font-size: 0.9rem; }
   .s-val.dep { color: var(--accent); }
+  .seg.money { --soft: #6aa6cf; --soft-dark: #5694c0; background: #e6f0f8; }
+  .seg.money .seg-btn.active { background: var(--soft); }
+  #sum-seg, #hist-seg { margin-top: 12px; }
+  .money-strip { display: flex; gap: 8px; margin: 12px 14px 0; }
+  .money-strip > div { flex: 1; text-align: center; border-radius: 10px; padding: 8px 4px; font-size: 0.72rem; font-weight: 700; color: var(--text-muted); }
+  .money-strip b { display: block; font-family: 'Nunito', sans-serif; font-size: 1.02rem; margin-top: 2px; }
+  .money-strip .in { background: #e6f0f8; } .money-strip .in b { color: #2f6f9f; }
+  .money-strip .out { background: #e9f2e3; } .money-strip .out b { color: #3f7a55; }
+  .v.neg { color: var(--danger); }
   .s-val.mut { color: var(--text-muted); font-size: 0.85rem; }
   .v.dep { color: var(--accent); }
   .log-total-sales.dep { color: var(--accent); }
@@ -234,6 +243,12 @@
 
   .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: rgba(31,41,51,0.93); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 0.85rem; z-index: 300; opacity: 0; pointer-events: none; transition: opacity 0.2s; max-width: 88vw; text-align: center; line-height: 1.5; }
   .toast.show { opacity: 1; }
+  .log-item.dep-card { border-left: 5px solid #6aa6cf; background: #f8fbfe; }
+  .log-item.exp-card { border-left: 5px solid #6fa57f; background: #f9fcf6; }
+  .log-item.dep-card .crop-badge { background: #dcebf6; color: #2f6f9f; }
+  .log-item.exp-card .exp-badge { background: #e3f0de; color: #3f7a55; border-color: #bcd8c3; }
+  .log-item.dep-card.unsent { border-color: #cfe0ec; border-left: 5px solid #6aa6cf; }
+  .log-item.exp-card.unsent { border-color: #d3e4d6; border-left: 5px solid #6fa57f; }
 </style>
 </head>
 <body>
@@ -258,6 +273,7 @@
 
 <!-- 集計タブ -->
 <div id="tab-summary" class="panel">
+  <div class="seg" id="sum-seg"></div>
   <div class="chips" id="sum-chips"></div>
   <div class="chips sub" id="sum-period"></div>
   <div class="month-nav" id="sum-nav"></div>
@@ -266,7 +282,9 @@
 
 <!-- 履歴タブ -->
 <div id="tab-history" class="panel">
+  <div class="seg" id="hist-seg"></div>
   <div class="chips" id="hist-chips"></div>
+  <div id="hist-strip"></div>
   <div class="log-wrap" id="log-list"></div>
 </div>
 
@@ -475,7 +493,8 @@ let selDepFrom = '';
 let currentCrop = settings.crops[0]?.name || null;
 let selExpCat = '', selExpPay = '';
 let sumSel = 0, sumPeriod = 'month', sumOff = 0;
-let histSel = 0;
+let histSel = 0, histMoneySel = 0;
+let sumView = 'sales', histView = 'sales';   // 'sales'=作物の売上 / 'money'=お金の出入り
 let deleteTarget = null;        // {t:'s'|'e'|'d', id}
 let editCtx = null;             // {type:'qty'|'dep'|'exp', id, destNames, rates}
 
@@ -880,11 +899,20 @@ function periodBounds() {
   return { from: '0000-00-00', to: '9999-99-99', label: '全期間' };
 }
 
+function segHtml(cur, fn) {
+  return `<button class="seg-btn${cur === 'sales' ? ' active' : ''}" onclick="${fn}('sales')">🥬 作物の売上</button>` +
+         `<button class="seg-btn${cur === 'money' ? ' active' : ''}" onclick="${fn}('money')">💰 お金の出入り</button>`;
+}
+function setSumView(v) { sumView = v; updateSummary(); }
+function setHistView(v) { histView = v; renderHistory(); }
+
 function updateSummary() {
+  $('sum-seg').innerHTML = segHtml(sumView, 'setSumView');
+  $('sum-seg').classList.toggle('money', sumView === 'money');
   const crops = allCropNames();
   if (sumSel > crops.length) sumSel = 0;
-  const cropKey = sumSel === 0 ? null : crops[sumSel - 1];
-  renderChipRow('sum-chips', ['すべて', ...crops], sumSel, 'selSum');
+  const cropKey = (sumView === 'sales' && sumSel > 0) ? crops[sumSel - 1] : null;
+  if (sumView === 'sales') renderChipRow('sum-chips', ['すべて', ...crops], sumSel, 'selSum'); else $('sum-chips').innerHTML = '';
   renderChipRow('sum-period', PERIOD_LABELS, PERIODS.indexOf(sumPeriod), 'selPeriod', true);
   const pb = periodBounds();
   const hasNav = sumPeriod === 'month' || sumPeriod === 'year';
@@ -894,87 +922,77 @@ function updateSummary() {
     (hasNav ? '<button class="nav-btn" onclick="navPeriod(1)">›</button>' : '');
 
   const inR = r => r.date >= pb.from && r.date <= pb.to;
+  const dash = t => `<div class="s-lbl" style="text-align:center;padding:6px 0;color:var(--text-muted);font-weight:500;">${t}</div>`;
   const S = records.filter(r => inR(r) && (!cropKey || r.crop === cropKey));
-  const D = cropKey ? [] : deposits.filter(inR);
-  const E = cropKey ? [] : expenses.filter(inR);
-  const sTotal = S.reduce((a, r) => a + (r.total_sales || 0), 0);
-  const sFee = S.reduce((a, r) => a + (r.destinations || []).reduce((x, d) => x + feeOf(d), 0), 0);
-  const dTotal = D.reduce((a, x) => a + (x.amount || 0), 0);
-  const eTotal = E.reduce((a, e) => a + (e.amount || 0), 0);
-  const bal = dTotal - eTotal;
-  const feeTxt = sFee > 0 ? `（手数料 ${yen(sFee)} を引いた手取り）` : '';
+  let html = '';
 
-  let html = cropKey
-    ? `<div class="sum-cards one"><div class="sum-card"><div class="l">売上（出荷ベース）</div><div class="v gold">${yen(sTotal)}</div></div></div>` +
-      (sFee > 0 ? `<div class="sum-ref">手数料 <b>${yen(sFee)}</b> を引いた手取りの売上です</div>` : '')
-    : `<div class="sum-cards">
+  if (sumView === 'sales') {
+    // ===== 作物の売上（出荷ベース・手取り）=====
+    const sTotal = S.reduce((a, r) => a + (r.total_sales || 0), 0);
+    const sFee = S.reduce((a, r) => a + (r.destinations || []).reduce((x, d) => x + feeOf(d), 0), 0);
+    html += `<div class="sum-cards one"><div class="sum-card"><div class="l">売上（出荷ベース${sFee > 0 ? '・手取り' : ''}）</div><div class="v gold">${yen(sTotal)}</div></div></div>`;
+    if (sFee > 0) html += `<div class="sum-ref">手数料 <b>${yen(sFee)}</b> を引いた手取りの売上です</div>`;
+
+    if (!cropKey) {
+      html += '<div class="sum-section"><h2>作物ごとの売上</h2><div class="card" style="margin:0;">';
+      if (!S.length) html += dash('売上なし');
+      else {
+        const map = {};
+        S.forEach(r => {
+          const m = map[r.crop] || (map[r.crop] = { unit: '', sold: 0, sales: 0, fee: 0 });
+          m.sales += r.total_sales || 0;
+          if (r.unit) m.unit = r.unit;
+          (r.destinations || []).forEach(d => { m.sold = r2(m.sold + (d.sold || 0)); m.fee += feeOf(d); });
+        });
+        html += Object.entries(map).sort((a, b) => b[1].sales - a[1].sales).map(([name, m]) => {
+          const sub = [m.sold > 0 ? `販売 ${m.sold} ${esc(m.unit)}` : '', m.fee > 0 ? `手数料 ${yen(m.fee)}` : ''].filter(Boolean).join('　');
+          return `<div class="s-row"><span class="s-lbl">🌱 ${esc(name)}${sub ? `<small>${sub}</small>` : ''}</span><span class="s-val gold">${yen(m.sales)}</span></div>`;
+        }).join('');
+      }
+      html += '</div></div>';
+    }
+
+    html += `<div class="sum-section"><h2>出荷先ごとの売上${cropKey ? '' : '（すべての作物）'}</h2><div class="card" style="margin:0;">`;
+    if (!S.length) html += dash('売上なし');
+    else {
+      const dm = {};
+      S.forEach(r => (r.destinations || []).forEach(d => {
+        const m = dm[d.name] || (dm[d.name] = { sold: 0, sales: 0, fee: 0, units: {} });
+        m.sold = r2(m.sold + (d.sold || 0)); m.sales += d.sales || 0; m.fee += feeOf(d);
+        if (r.unit) m.units[r.unit] = true;
+      }));
+      html += Object.entries(dm).sort((a, b) => b[1].sales - a[1].sales).map(([name, m]) => {
+        const u = cropKey ? esc(Object.keys(m.units)[0] || '') : '';
+        const sub = [cropKey ? `販売 ${m.sold} ${u}` : '', m.fee > 0 ? `手数料 ${yen(m.fee)}` : ''].filter(Boolean).join('　');
+        return `<div class="s-row"><span class="s-lbl">📦 ${esc(name)}${sub ? `<small>${sub}</small>` : ''}</span><span class="s-val gold">${yen(m.sales)}</span></div>`;
+      }).join('');
+    }
+    html += '</div></div>';
+    html += '<div class="s-note">実際の入金・支出は、上の「お金の出入り」で見られます。</div>';
+  } else {
+    // ===== お金の出入り（実際に動いたお金）=====
+    const D = deposits.filter(inR), E = expenses.filter(inR);
+    const dTotal = D.reduce((a, x) => a + (x.amount || 0), 0);
+    const eTotal = E.reduce((a, e) => a + (e.amount || 0), 0);
+    const bal = dTotal - eTotal;
+    html += `<div class="sum-cards">
          <div class="sum-card"><div class="l">入金</div><div class="v dep">${yen(dTotal)}</div></div>
          <div class="sum-card"><div class="l">支出</div><div class="v exp">${yen(eTotal)}</div></div>
-         <div class="sum-card"><div class="l">収支</div><div class="v ${bal < 0 ? 'exp' : 'blue'}">${yenS(bal)}</div></div>
-       </div>
-       <div class="sum-ref">売上（出荷ベース・参考） <b>${yen(sTotal)}</b>${feeTxt}</div>`;
+         <div class="sum-card"><div class="l">収支</div><div class="v ${bal < 0 ? 'neg' : 'blue'}">${yenS(bal)}</div></div>
+       </div>`;
 
-  const dash = '<div class="s-lbl" style="text-align:center;padding:6px 0;color:var(--text-muted);font-weight:500;">';
-
-  // 売上の内訳（作物ごと／作物を選んだときは出荷先ごと）
-  html += `<div class="sum-section"><h2>${cropKey ? '出荷先ごとの売上' : '作物ごとの売上'}</h2><div class="card" style="margin:0;">`;
-  if (!S.length) html += dash + '売上なし</div>';
-  else if (!cropKey) {
-    const map = {};
-    S.forEach(r => {
-      const m = map[r.crop] || (map[r.crop] = { unit: '', sold: 0, sales: 0, fee: 0 });
-      m.sales += r.total_sales || 0;
-      if (r.unit) m.unit = r.unit;
-      (r.destinations || []).forEach(d => { m.sold = r2(m.sold + (d.sold || 0)); m.fee += feeOf(d); });
-    });
-    html += Object.entries(map).sort((a, b) => b[1].sales - a[1].sales).map(([name, m]) => {
-      const sub = [m.sold > 0 ? `販売 ${m.sold} ${esc(m.unit)}` : '', m.fee > 0 ? `手数料 ${yen(m.fee)}` : ''].filter(Boolean).join('　');
-      return `<div class="s-row"><span class="s-lbl">🌱 ${esc(name)}${sub ? `<small>${sub}</small>` : ''}</span><span class="s-val gold">${yen(m.sales)}</span></div>`;
-    }).join('');
-  } else {
-    const dm = {}; let unit = '';
-    S.forEach(r => {
-      if (r.unit) unit = r.unit;
-      (r.destinations || []).forEach(d => {
-        const m = dm[d.name] || (dm[d.name] = { sold: 0, sales: 0, fee: 0 });
-        m.sold = r2(m.sold + (d.sold || 0)); m.sales += d.sales || 0; m.fee += feeOf(d);
-      });
-    });
-    html += Object.entries(dm).sort((a, b) => b[1].sales - a[1].sales).map(([name, m]) =>
-      `<div class="s-row"><span class="s-lbl">📦 ${esc(name)}<small>販売 ${m.sold} ${esc(unit)}${m.fee > 0 ? `　手数料 ${yen(m.fee)}` : ''}</small></span><span class="s-val gold">${yen(m.sales)}</span></div>`).join('');
-  }
-  html += '</div></div>';
-
-  if (!cropKey) {
-    // 出荷先ごとの 売上・入金・未入金
-    html += '<div class="sum-section"><h2>出荷先ごとの売上・入金</h2><div class="card" style="margin:0;">';
-    const dm = {};
-    S.forEach(r => (r.destinations || []).forEach(d => {
-      const m = dm[d.name] || (dm[d.name] = { sales: 0, fee: 0, dep: 0 });
-      m.sales += d.sales || 0; m.fee += feeOf(d);
-    }));
-    D.forEach(x => {
-      const k = x.from || 'その他';
-      const m = dm[k] || (dm[k] = { sales: 0, fee: 0, dep: 0 });
-      m.dep += x.amount || 0;
-    });
-    const rows = Object.entries(dm).sort((a, b) => (b[1].sales + b[1].dep) - (a[1].sales + a[1].dep));
-    if (!rows.length) html += dash + '記録なし</div>';
-    else html += rows.map(([name, m]) => {
-      const un = m.sales - m.dep;
-      const right = m.sales === 0 ? `<span class="s-val dep">${yen(m.dep)}</span>`
-        : un > 0 ? `<span class="s-val gold">未入金 ${yen(un)}</span>`
-        : un < 0 ? `<span class="s-val mut">入金超過 ${yen(-un)}</span>`
-        : `<span class="s-val mut">精算済み</span>`;
-      const sub = `売上 ${yen(m.sales)}　入金 ${yen(m.dep)}${m.fee > 0 ? `　手数料 ${yen(m.fee)}` : ''}`;
-      return `<div class="s-row"><span class="s-lbl">📦 ${esc(name)}<small>${sub}</small></span>${right}</div>`;
-    }).join('');
+    html += '<div class="sum-section"><h2>入金の内訳（入金元ごと）</h2><div class="card" style="margin:0;">';
+    if (!D.length) html += dash('入金なし');
+    else {
+      const fm = {};
+      D.forEach(x => { const k = x.from || 'その他'; fm[k] = (fm[k] || 0) + (x.amount || 0); });
+      html += Object.entries(fm).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
+        `<div class="s-row"><span class="s-lbl">${esc(k)}</span><span class="s-val dep">${yen(v)}</span></div>`).join('');
+    }
     html += '</div></div>';
-    html += '<div class="s-note">未入金は、選択した期間の「売上 − 入金」です。売上は手数料を引いた手取りで計算しています。</div>';
 
-    // 支出の内訳
-    html += '<div class="sum-section"><h2>支出の内訳</h2><div class="card" style="margin:0;">';
-    if (!E.length) html += dash + '支出なし</div>';
+    html += '<div class="sum-section"><h2>支出の内訳（カテゴリごと）</h2><div class="card" style="margin:0;">';
+    if (!E.length) html += dash('支出なし');
     else {
       const cm = {};
       E.forEach(e => { cm[e.cat] = (cm[e.cat] || 0) + (e.amount || 0); });
@@ -983,8 +1001,24 @@ function updateSummary() {
         `<div class="s-row"><span class="s-lbl">${esc(c)}</span><span class="s-val exp">${yen(cm[c])}</span></div>`).join('');
     }
     html += '</div></div>';
-  } else {
-    html += '<div class="s-note">入金・支出・収支は作物ごとには分けていません。「すべて」で表示されます。</div>';
+
+    // 売上との突き合わせ（出荷先ごとの未入金）
+    html += '<div class="sum-section"><h2>売上との突き合わせ（出荷先ごと）</h2><div class="card" style="margin:0;">';
+    const dm = {};
+    S.forEach(r => (r.destinations || []).forEach(d => {
+      const m = dm[d.name] || (dm[d.name] = { sales: 0, dep: 0 }); m.sales += d.sales || 0;
+    }));
+    D.forEach(x => { const k = x.from || 'その他'; const m = dm[k] || (dm[k] = { sales: 0, dep: 0 }); m.dep += x.amount || 0; });
+    const rows = Object.entries(dm).filter(([, m]) => m.sales > 0).sort((a, b) => b[1].sales - a[1].sales);
+    if (!rows.length) html += dash('この期間の売上はありません');
+    else html += rows.map(([name, m]) => {
+      const un = m.sales - m.dep;
+      const right = un > 0 ? `<span class="s-val gold">未入金 ${yen(un)}</span>`
+        : un < 0 ? `<span class="s-val mut">入金超過 ${yen(-un)}</span>` : `<span class="s-val mut">精算済み</span>`;
+      return `<div class="s-row"><span class="s-lbl">📦 ${esc(name)}<small>売上 ${yen(m.sales)}　入金 ${yen(m.dep)}</small></span>${right}</div>`;
+    }).join('');
+    html += '</div></div>';
+    html += '<div class="s-note">未入金は、選択した期間の「売上（手取り）− 入金」です。売上の記録がある出荷先だけを表示しています。</div>';
   }
   $('sum-body').innerHTML = html;
 }
@@ -994,19 +1028,32 @@ function fmtDate(s) {
   const d = new Date(s + 'T00:00:00');
   return `${d.getMonth()+1}/${d.getDate()}（${'日月火水木金土'[d.getDay()]}）`;
 }
-function selHist(i) { histSel = i; renderHistory(); }
+function selHist(i) { if (histView === 'sales') histSel = i; else histMoneySel = i; renderHistory(); }
 
 function renderHistory() {
-  const crops = allCropNames();
-  const labels = ['すべて', '入金', '支出', ...crops];
-  if (histSel >= labels.length) histSel = 0;
-  renderChipRow('hist-chips', labels, histSel, 'selHist');
-  const key = histSel === 0 ? 'all' : histSel === 1 ? 'dep' : histSel === 2 ? 'exp' : crops[histSel - 3];
-
+  $('hist-seg').innerHTML = segHtml(histView, 'setHistView');
+  $('hist-seg').classList.toggle('money', histView === 'money');
   const items = [];
-  if (key !== 'exp' && key !== 'dep') records.filter(r => key === 'all' || r.crop === key).forEach(r => items.push({ t: 's', r }));
-  if (key === 'all' || key === 'dep') deposits.forEach(r => items.push({ t: 'd', r }));
-  if (key === 'all' || key === 'exp') expenses.forEach(r => items.push({ t: 'e', r }));
+  $('hist-strip').innerHTML = '';
+  if (histView === 'sales') {
+    const crops = allCropNames();
+    const labels = ['すべて', ...crops];
+    if (histSel >= labels.length) histSel = 0;
+    renderChipRow('hist-chips', labels, histSel, 'selHist');
+    const key = histSel === 0 ? null : crops[histSel - 1];
+    records.filter(r => !key || r.crop === key).forEach(r => items.push({ t: 's', r }));
+  } else {
+    const labels = ['すべて', '入金', '支出'];
+    if (histMoneySel >= labels.length) histMoneySel = 0;
+    renderChipRow('hist-chips', labels, histMoneySel, 'selHist');
+    if (histMoneySel !== 2) deposits.forEach(r => items.push({ t: 'd', r }));
+    if (histMoneySel !== 1) expenses.forEach(r => items.push({ t: 'e', r }));
+    const inSum = items.filter(x => x.t === 'd').reduce((a, x) => a + (x.r.amount || 0), 0);
+    const outSum = items.filter(x => x.t === 'e').reduce((a, x) => a + (x.r.amount || 0), 0);
+    $('hist-strip').innerHTML = '<div class="money-strip">' +
+      (histMoneySel !== 2 ? `<div class="in">入金（表示中の合計）<b>${yen(inSum)}</b></div>` : '') +
+      (histMoneySel !== 1 ? `<div class="out">支出（表示中の合計）<b>${yen(outSum)}</b></div>` : '') + '</div>';
+  }
   items.sort((a, b) => b.r.date.localeCompare(a.r.date) || (b.r.id - a.r.id));
 
   const unsent = unsentList().length;
@@ -1022,14 +1069,14 @@ function renderHistory() {
         <button class="btn-edit" onclick="openEdit('${t}',${r.id})">編集</button>${sendBtn}
         <button class="btn-del" onclick="openDelete('${t}',${r.id})">削除</button></div>`;
     if (t === 'e') {
-      return `<div class="log-item ${r.sent ? '' : 'unsent'}">
+      return `<div class="log-item exp-card ${r.sent ? '' : 'unsent'}">
         <div class="log-header"><div class="log-date">${fmtDate(r.date)}<span class="exp-badge">${esc(r.cat)}</span>${unsentBadge}</div>
           <div class="log-total-sales exp">−${yen(r.amount)}</div></div>
         <div class="log-line">${esc(r.item) || '—'}${r.pay ? `<span class="amt-badge">${esc(r.pay)}</span>` : ''}</div>
         ${actions}</div>`;
     }
     if (t === 'd') {
-      return `<div class="log-item ${r.sent ? '' : 'unsent'}">
+      return `<div class="log-item dep-card ${r.sent ? '' : 'unsent'}">
         <div class="log-header"><div class="log-date">${fmtDate(r.date)}<span class="crop-badge">入金 ${esc(r.from || 'その他')}</span>${unsentBadge}</div>
           <div class="log-total-sales dep">+${yen(r.amount)}</div></div>
         ${r.note ? `<div class="log-note">📝 ${esc(r.note)}</div>` : ''}
