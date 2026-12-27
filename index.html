@@ -363,16 +363,6 @@
     </div>
   </div>
   <div class="card">
-    <div class="card-title">🏠 家計簿アプリから取り込む</div>
-    <div class="set-sub" style="margin-bottom:12px;">家計簿アプリの「農業」タブにある売上（収入）と支出を、この端末で読み取って取り込みます。家計簿のデータは変更しません。農業の売上（収入）は「入金」として、支出はそのまま取り込まれます。取り込み済みの分は、もう一度押してもスキップされます。</div>
-    <div class="btn-row" style="margin-top:0;">
-      <button class="btn-secondary" onclick="importFromKakeibo()">⬇️ 取り込む</button>
-      <button class="btn-secondary" onclick="$('kakeibo-file').click()">📄 ファイルから</button>
-    </div>
-    <input type="file" id="kakeibo-file" accept=".json,application/json" style="display:none;" onchange="importKakeiboFile(event)">
-    <div class="sync-status" id="kakeibo-status"></div>
-  </div>
-  <div class="card">
     <div class="card-title">💾 バックアップ</div>
     <div class="set-sub" style="margin-bottom:12px;">売上・入金・支出・設定をまとめてファイルに保存／読み込みできます。読み込むと現在のデータは上書きされます。</div>
     <div class="btn-row" style="margin-top:0;">
@@ -436,7 +426,6 @@ const REC_KEY = 'harvest-log-v1';        // 売上の記録
 const EXP_KEY = 'harvest-log-exp-v1';    // 支出の記録
 const DEP_KEY = 'harvest-log-dep-v1';    // 入金の記録
 const CFG_KEY = 'harvest-log-cfg-v1';    // 設定
-const KAKEIBO_KEY = 'kakeibo_v2';        // 家計簿アプリの保存キー（読み取り専用で使う）
 const SEND_CHUNK = 80;
 
 const DEFAULT_CFG = () => ({
@@ -1350,67 +1339,9 @@ function saveSettings() {
   saveCfg();
 }
 
-// ================= 家計簿からの取り込み =================
+// ================= 状態メッセージ =================
 function setStatus(id, cls, msg) {
   const el = $(id); el.className = 'sync-status' + (cls ? ' ' + cls : ''); el.textContent = msg;
-}
-
-function importFromKakeibo() {
-  let raw = null;
-  try { raw = localStorage.getItem(KAKEIBO_KEY); } catch (e) {}
-  if (!raw) {
-    setStatus('kakeibo-status', 'err', '⚠️ この端末・このブラウザに家計簿のデータが見つかりません。家計簿アプリと同じサイト・同じブラウザで開いているか確認してください。見つからないときは「ファイルから」を使います。');
-    return;
-  }
-  try { applyKakeiboImport(JSON.parse(raw)); }
-  catch (e) { setStatus('kakeibo-status', 'err', '⚠️ 家計簿のデータを読み取れませんでした'); }
-}
-
-function importKakeiboFile(ev) {
-  const file = ev.target.files[0]; if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try { const o = JSON.parse(reader.result); applyKakeiboImport(o.data && (o.data.farmIncomes || o.data.farmExpenses) ? o.data : o); }
-    catch (e) { setStatus('kakeibo-status', 'err', '⚠️ ファイルを読み取れませんでした'); }
-  };
-  reader.readAsText(file);
-  ev.target.value = '';
-}
-
-function applyKakeiboImport(src) {
-  const incomes = Array.isArray(src.farmIncomes) ? src.farmIncomes : [];
-  const exps = Array.isArray(src.farmExpenses) ? src.farmExpenses : [];
-  if (!incomes.length && !exps.length) { setStatus('kakeibo-status', 'err', '⚠️ 農業の売上・支出のデータがありませんでした'); return; }
-  const haveS = new Set(deposits.filter(r => r.src === 'kakeibo').map(r => String(r.srcId)));
-  const haveE = new Set(expenses.filter(r => r.src === 'kakeibo').map(r => String(r.srcId)));
-  const valid = o => o && /^\d{4}-\d{2}-\d{2}$/.test(o.date || '') && Math.round(n(o.amount)) > 0;
-  const newInc = incomes.filter(i => valid(i) && !haveS.has(String(i.id)));
-  const newExp = exps.filter(e => valid(e) && !haveE.has(String(e.id)));
-  const skipped = (incomes.length + exps.length) - newInc.length - newExp.length;
-  if (!newInc.length && !newExp.length) { setStatus('kakeibo-status', 'ok', `✅ 新しく取り込むデータはありません（取り込み済み・対象外 ${skipped}件）`); return; }
-  if (!confirm(`家計簿の農業データから、入金${newInc.length}件・支出${newExp.length}件を取り込みます。\n（家計簿のデータは変更しません。取り込み済みの${skipped}件はスキップします）\nよろしいですか？`)) {
-    setStatus('kakeibo-status', '', 'キャンセルしました'); return;
-  }
-  newInc.forEach(i => {
-    const item = (i.item || '').trim();
-    deposits.push({
-      id: newId(), date: i.date, from: guessDest(item) || 'その他',
-      amount: Math.round(n(i.amount)),
-      note: [item, i.cat && i.cat !== 'その他' ? `家計簿カテゴリ：${i.cat}` : ''].filter(Boolean).join(' / '),
-      sent: false, src: 'kakeibo', srcId: String(i.id)
-    });
-  });
-  newExp.forEach(e => {
-    const cat = e.cat || '雑費';
-    if (!settings.expCats.includes(cat)) settings.expCats.push(cat);
-    if (e.pay && !settings.payMethods.includes(e.pay)) settings.payMethods.push(e.pay);
-    expenses.push({ id: newId(), date: e.date, cat, item: (e.item || '').trim(), amount: Math.round(n(e.amount)), pay: e.pay || '', sent: false, src: 'kakeibo', srcId: String(e.id) });
-  });
-  deposits.sort((a, b) => b.date.localeCompare(a.date));
-  expenses.sort((a, b) => b.date.localeCompare(a.date));
-  saveAll(); saveCfg();
-  renderSettings(); renderRecord();
-  setStatus('kakeibo-status', 'ok', `✅ 入金${newInc.length}件・支出${newExp.length}件を取り込みました。履歴で確認できます。`);
 }
 
 // ================= スワイプでタブ移動 =================
