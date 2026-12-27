@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>収穫ログ</title>
+<title>農ログ</title>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -193,7 +193,7 @@
   .log-total-sales.exp { color: var(--exp); }
   .log-line { font-size: 0.9rem; font-weight: 600; margin-bottom: 2px; word-break: break-all; }
   .log-dest-rows { display: flex; flex-direction: column; gap: 6px; }
-  .log-dest-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1.5fr; gap: 4px; align-items: center; background: var(--accent-xpale); border-radius: 8px; padding: 8px 10px; }
+  .log-dest-row { display: grid; grid-template-columns: 2.6fr 1fr 1fr 1fr 1.6fr; gap: 4px; align-items: center; background: var(--accent-xpale); border-radius: 8px; padding: 8px 10px; }
   .dr-name { font-weight: 700; color: var(--accent); font-size: 0.85rem; word-break: break-all; }
   .dr-val { text-align: center; font-family: 'Nunito', sans-serif; font-weight: 700; font-size: 0.95rem; }
   .dr-label { text-align: center; font-size: 0.6rem; color: var(--text-muted); font-weight: 600; }
@@ -249,12 +249,48 @@
   .log-item.exp-card .exp-badge { background: #e3f0de; color: #3f7a55; border-color: #bcd8c3; }
   .log-item.dep-card.unsent { border-color: #cfe0ec; border-left: 5px solid #6aa6cf; }
   .log-item.exp-card.unsent { border-color: #d3e4d6; border-left: 5px solid #6fa57f; }
+
+  /* ---- 集計・履歴・設定の文字を、記録ページに合わせて一回り大きく ---- */
+  .nav-label { font-size: 1.2rem; }
+  .sum-card .l { font-size: 0.85rem; }
+  .sum-card .v { font-size: 1.3rem; }
+  .sum-cards.one { margin-top: 14px; }
+  .sum-cards.one .sum-card { padding: 16px 10px; }
+  .sum-cards.one .sum-card .l { font-size: 0.95rem; }
+  .sum-cards.one .sum-card .v { font-size: 2.1rem; margin-top: 6px; }
+  .sum-ref { font-size: 0.92rem; }
+  .sum-ref b { font-size: 1.08rem; }
+  .sum-section h2 { font-size: 0.92rem; }
+  .s-row { padding: 12px 0; }
+  .s-lbl { font-size: 1.02rem; }
+  .s-lbl small { font-size: 0.86rem; margin-top: 3px; }
+  .s-val { font-size: 1.28rem; }
+  .s-val.mut { font-size: 0.98rem; }
+  .s-note { font-size: 0.86rem; }
+  .money-strip > div { font-size: 0.84rem; }
+  .money-strip b { font-size: 1.2rem; }
+  .bulk-bar { font-size: 0.95rem; }
+  .log-date { font-size: 1.04rem; }
+  .log-total-sales { font-size: 1.3rem; }
+  .log-line { font-size: 1.02rem; }
+  .crop-badge, .exp-badge { font-size: 0.84rem; }
+  .unsent-badge, .amt-badge { font-size: 0.8rem; }
+  .dr-name { font-size: 0.86rem; letter-spacing: -0.02em; }
+  .dr-val { font-size: 1.05rem; }
+  .dr-label { font-size: 0.74rem; }
+  .dr-sales { font-size: 1.05rem; }
+  .log-note { font-size: 0.92rem; }
+  .btn-edit, .btn-del, .btn-send { font-size: 0.92rem; padding: 8px 16px; }
+  .set-lbl, .item-name { font-size: 1.02rem; }
+  .set-sub { font-size: 0.86rem; }
+  .mini-lbl { font-size: 0.8rem; }
+  .sync-status { font-size: 0.9rem; }
 </style>
 </head>
 <body>
 
 <div class="top">
-  <header><h1>🌱 収穫ログ</h1></header>
+  <header><h1>🌱 農ログ</h1></header>
   <div class="tabs">
     <div class="tab active" onclick="switchTab('record')">📝 記録</div>
     <div class="tab" onclick="switchTab('summary')">📊 集計</div>
@@ -394,7 +430,8 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const APP_NAME = '収穫ログ';
+const APP_NAME = '農ログ';
+const APP_NAMES_OK = ['農ログ', '収穫ログ'];   // 以前の名前のバックアップも読み込める
 const REC_KEY = 'harvest-log-v1';        // 売上の記録
 const EXP_KEY = 'harvest-log-exp-v1';    // 支出の記録
 const DEP_KEY = 'harvest-log-dep-v1';    // 入金の記録
@@ -1417,7 +1454,7 @@ function importData(ev) {
   reader.onload = () => {
     try {
       const obj = JSON.parse(reader.result);
-      if (obj.app !== APP_NAME || !obj.data || !Array.isArray(obj.data.records) || !obj.data.settings) throw new Error('format');
+      if (!APP_NAMES_OK.includes(obj.app) || !obj.data || !Array.isArray(obj.data.records) || !obj.data.settings) throw new Error('format');
       const exps = Array.isArray(obj.data.expenses) ? obj.data.expenses : [];
       const deps = Array.isArray(obj.data.deposits) ? obj.data.deposits : [];
       if (!confirm(`現在のデータを上書きして、バックアップ（売上${obj.data.records.length}件・入金${deps.length}件・支出${exps.length}件）を読み込みます。よろしいですか？`)) {
