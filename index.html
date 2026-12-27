@@ -67,6 +67,24 @@
   #rec-body.exp .btn-secondary { border-color: #a9cdb4; }
   #rec-body.exp .btn-secondary:active { background: #e9f2e3; }
 
+  /* 入金モード(記録タブ)：やわらかい空色系 */
+  #rec-seg.dep, #rec-body.dep {
+    --soft: #6aa6cf; --soft-dark: #5694c0;
+    --accent: #2f6f9f; --border: #cfe0ec; --field: #f6fafd; --white: #fbfdff;
+  }
+  #rec-seg.dep { background: #e6f0f8; }
+  #rec-body.dep .card { border-color: #d6e5f0; }
+  #rec-body.dep .btn-secondary { border-color: #a9c9e0; }
+  #rec-body.dep .btn-secondary:active { background: #e6f0f8; }
+  .dest-net { font-size: 0.74rem; color: var(--text-muted); font-weight: 600; margin: -2px 0 10px; line-height: 1.5; }
+  .dest-net b { color: var(--gold); }
+  .sum-ref { margin: 8px 14px 0; padding: 9px 12px; border: 1px dashed var(--border); border-radius: 10px; font-size: 0.78rem; color: var(--text-muted); font-weight: 600; line-height: 1.6; }
+  .sum-ref b { font-family: 'Nunito', sans-serif; color: var(--gold); font-size: 0.9rem; }
+  .s-val.dep { color: var(--accent); }
+  .s-val.mut { color: var(--text-muted); font-size: 0.85rem; }
+  .v.dep { color: var(--accent); }
+  .log-total-sales.dep { color: var(--accent); }
+
   /* チップ */
   .chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 14px 2px; -webkit-overflow-scrolling: touch; }
   .chips.sub { padding-top: 8px; }
@@ -268,6 +286,7 @@
   <div class="card">
     <div class="card-title">🚚 出荷先リスト</div>
     <div id="dest-settings-list"></div>
+    <div class="set-sub" style="margin-top:8px;">「手数料%」を入れると、売上の記録で手数料を引いた手取りで計算します（単価は売価のまま入力）。</div>
     <div class="add-row">
       <input type="text" id="new-dest-name" placeholder="出荷先名">
       <button class="btn-add" onclick="addTo('destinations','new-dest-name')">追加</button>
@@ -291,7 +310,7 @@
   </div>
   <div class="card">
     <div class="card-title">🏠 家計簿アプリから取り込む</div>
-    <div class="set-sub" style="margin-bottom:12px;">家計簿アプリの「農業」タブにある売上（収入）と支出を、この端末で読み取って取り込みます。家計簿のデータは変更しません。売上は金額だけの記録になります。取り込み済みの分は、もう一度押してもスキップされます。</div>
+    <div class="set-sub" style="margin-bottom:12px;">家計簿アプリの「農業」タブにある売上（収入）と支出を、この端末で読み取って取り込みます。家計簿のデータは変更しません。農業の売上（収入）は「入金」として、支出はそのまま取り込まれます。取り込み済みの分は、もう一度押してもスキップされます。</div>
     <div class="btn-row" style="margin-top:0;">
       <button class="btn-secondary" onclick="importFromKakeibo()">⬇️ 取り込む</button>
       <button class="btn-secondary" onclick="$('kakeibo-file').click()">📄 ファイルから</button>
@@ -301,7 +320,7 @@
   </div>
   <div class="card">
     <div class="card-title">💾 バックアップ</div>
-    <div class="set-sub" style="margin-bottom:12px;">売上・支出・設定をまとめてファイルに保存／読み込みできます。読み込むと現在のデータは上書きされます。</div>
+    <div class="set-sub" style="margin-bottom:12px;">売上・入金・支出・設定をまとめてファイルに保存／読み込みできます。読み込むと現在のデータは上書きされます。</div>
     <div class="btn-row" style="margin-top:0;">
       <button class="btn-secondary" onclick="exportData()">⬇️ エクスポート</button>
       <button class="btn-secondary" onclick="$('import-file').click()">⬆️ インポート</button>
@@ -360,6 +379,7 @@ const $ = id => document.getElementById(id);
 const APP_NAME = '収穫ログ';
 const REC_KEY = 'harvest-log-v1';        // 売上の記録
 const EXP_KEY = 'harvest-log-exp-v1';    // 支出の記録
+const DEP_KEY = 'harvest-log-dep-v1';    // 入金の記録
 const CFG_KEY = 'harvest-log-cfg-v1';    // 設定
 const KAKEIBO_KEY = 'kakeibo_v2';        // 家計簿アプリの保存キー（読み取り専用で使う）
 const SEND_CHUNK = 80;
@@ -370,6 +390,7 @@ const DEFAULT_CFG = () => ({
     { name: 'にんじん', unit: '袋', price: 150 }
   ],
   destinations: ['直売所', 'マルシェ'],
+  fees: {},
   expCats: ['種苗', '肥料', '農薬', '資材', '雑費'],
   payMethods: ['現金', 'クレジットカード'],
   gasUrl: '',
@@ -384,14 +405,17 @@ function persist(key, val) {
   try { localStorage.setItem(key, JSON.stringify(val)); }
   catch (e) { alert('保存できませんでした。端末の空き容量を確認してください。'); }
 }
-let records = load(REC_KEY, []);      // 売上: kind 'qty'(数量) または 'amount'(金額だけ)
+let records = load(REC_KEY, []);      // 売上（出荷先ごとの数量・手取り）
 let expenses = load(EXP_KEY, []);     // 支出
+let deposits = load(DEP_KEY, []);     // 入金
 let settings = Object.assign(DEFAULT_CFG(), load(CFG_KEY, {}));
+if (!settings.fees || typeof settings.fees !== 'object') settings.fees = {};
 
 const saveRec = () => persist(REC_KEY, records);
 const saveExp = () => persist(EXP_KEY, expenses);
+const saveDep = () => persist(DEP_KEY, deposits);
 const saveCfg = () => persist(CFG_KEY, settings);
-const saveAll = () => { saveRec(); saveExp(); };
+const saveAll = () => { saveRec(); saveExp(); saveDep(); };
 
 const pad = v => String(v).padStart(2, '0');
 const dateStr = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -404,19 +428,56 @@ const yenS = v => (v < 0 ? '−' : '') + '¥' + Math.abs(Math.round(v)).toLocale
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let idSeq = 0;
 const newId = () => Date.now() * 1000 + (idSeq++ % 1000);
-const isAmt = r => r.kind === 'amount';
+const isAmt = r => r.kind === 'amount';   // 旧版の「金額だけ」売上（入金へ移行する）
+const feeRate = name => { const x = n((settings.fees || {})[name]); return x > 0 ? Math.min(x, 100) : 0; };
+const gross = d => (d.gross !== undefined ? d.gross : d.sales) || 0;
+const feeOf = d => d.feeAmt || 0;
+
+// 数量・単価・手数料率から、1出荷先ぶんの計算結果を作る（単価は売価、売上は手取り）
+function mkDest(name, ship, stock, price, rate) {
+  const sold = Math.max(0, r2(ship - stock));
+  const g = Math.round(sold * price);
+  const sales = Math.round(sold * price * (100 - rate) / 100);
+  return { name, ship, stock, sold, price, fee: rate, gross: g, feeAmt: g - sales, sales };
+}
+
+function guessDest(item) {
+  const t = item || '';
+  const names = [...new Set([...settings.destinations, ...records.flatMap(r => (r.destinations || []).map(d => d.name))])];
+  return names.find(nm => nm && t.includes(nm)) || '';
+}
+
+// 旧版の「金額だけ」売上は、入金の記録に移す（IDは引き継ぐので、スプレッドシートの旧行も置き換わる）
+function migrateAmountRecords() {
+  const amt = records.filter(isAmt);
+  if (!amt.length) return 0;
+  amt.forEach(r => {
+    if (deposits.some(d => d.id === r.id)) return;
+    deposits.push({
+      id: r.id, date: r.date, from: guessDest(r.item || '') || 'その他',
+      amount: Math.round(r.total_sales || 0),
+      note: [r.item, r.note].filter(Boolean).join(' / '),
+      sent: false, src: r.src, srcId: r.srcId
+    });
+  });
+  records = records.filter(r => !isAmt(r));
+  deposits.sort((a, b) => b.date.localeCompare(a.date));
+  saveRec(); saveDep();
+  return amt.length;
+}
+migrateAmountRecords();
 
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
 // ---- 状態 ----
-let recMode = 'sales';          // 'sales' | 'expense'
-let salesInput = 'qty';         // 'qty' | 'amount'
+let recMode = 'sales';          // 'sales' | 'deposit' | 'expense'
+let selDepFrom = '';
 let currentCrop = settings.crops[0]?.name || null;
 let selExpCat = '', selExpPay = '';
 let sumSel = 0, sumPeriod = 'month', sumOff = 0;
 let histSel = 0;
-let deleteTarget = null;        // {type:'s'|'e', id}
-let editCtx = null;             // {type:'qty'|'amount'|'exp', id, destNames}
+let deleteTarget = null;        // {t:'s'|'e'|'d', id}
+let editCtx = null;             // {type:'qty'|'dep'|'exp', id, destNames, rates}
 
 const PERIODS = ['today', 'week', 'month', 'year', 'all'];
 const PERIOD_LABELS = ['本日', '今週', '今月', '今年', '全期間'];
@@ -472,16 +533,32 @@ function renderChipRow(id, labels, selected, fn, small) {
 // ================= 記録タブ =================
 function setMode(m) { recMode = m; renderRecord(); }
 function selRec(i) { currentCrop = settings.crops[i].name; renderRecord(); }
-function selInput(i) { salesInput = i === 0 ? 'qty' : 'amount'; renderRecord(); }
 
 function renderRecord(resetDate) {
   const keep = resetDate ? todayStr() : ((document.querySelector('#rec-body input[type="date"]') || {}).value || todayStr());
   $('rec-seg').innerHTML =
     `<button class="seg-btn${recMode === 'sales' ? ' active' : ''}" onclick="setMode('sales')">売上</button>` +
+    `<button class="seg-btn${recMode === 'deposit' ? ' active' : ''}" onclick="setMode('deposit')">入金</button>` +
     `<button class="seg-btn${recMode === 'expense' ? ' active' : ''}" onclick="setMode('expense')">支出</button>`;
 
-  $('rec-seg').classList.toggle('exp', recMode === 'expense');
-  $('rec-body').classList.toggle('exp', recMode === 'expense');
+  ['exp', 'dep'].forEach(c => {
+    $('rec-seg').classList.toggle(c, c === 'exp' ? recMode === 'expense' : recMode === 'deposit');
+    $('rec-body').classList.toggle(c, c === 'exp' ? recMode === 'expense' : recMode === 'deposit');
+  });
+  if (recMode === 'deposit') {
+    $('rec-chips').innerHTML = ''; $('rec-sub').innerHTML = '';
+    $('rec-body').innerHTML = `
+      <div class="card" style="margin-top:12px;">
+        <div class="card-title">💰 入金（手元に入ったお金）</div>
+        <div class="field"><label class="lbl">日付</label><input type="date" id="inp-date" value="${keep}"></div>
+        <div class="field"><label class="lbl">入金元</label><div class="cat-chips" id="dep-froms"></div></div>
+        <div class="field"><label class="lbl">入金額 (円)</label><input type="number" id="inp-amount" min="0" step="1" placeholder="0"></div>
+        <div class="field"><label class="lbl">メモ（任意）</label><textarea id="inp-note" placeholder="例）12月分の精算、振込"></textarea></div>
+      </div>
+      <div class="card">${actionButtons()}</div>`;
+    renderDepChips();
+    return;
+  }
   if (recMode === 'expense') {
     $('rec-chips').innerHTML = ''; $('rec-sub').innerHTML = '';
     $('rec-body').innerHTML = `
@@ -505,22 +582,7 @@ function renderRecord(resetDate) {
   }
   if (!cropObj(currentCrop)) currentCrop = settings.crops[0].name;
   renderChipRow('rec-chips', settings.crops.map(c => c.name), settings.crops.findIndex(c => c.name === currentCrop), 'selRec');
-  renderChipRow('rec-sub', ['数量で記録', '金額だけ記録'], salesInput === 'qty' ? 0 : 1, 'selInput', true);
-  const c = cropObj(currentCrop);
-
-  if (salesInput === 'amount') {
-    $('rec-body').innerHTML = `
-      <div class="card" style="margin-top:12px;">
-        <div class="card-title">🌿 基本情報</div>
-        <div class="field"><label class="lbl">日付</label><input type="date" id="inp-date" value="${keep}"></div>
-        <div class="field"><label class="lbl">売上金額 (円)</label><input type="number" id="inp-amount" min="0" step="1" placeholder="0"></div>
-      </div>
-      <div class="card">
-        <div class="field"><label class="lbl">メモ（任意）</label><textarea id="inp-note" placeholder="例）まとめて精算、直売所の売上"></textarea></div>
-        ${actionButtons()}
-      </div>`;
-    return;
-  }
+  $('rec-sub').innerHTML = '';
 
   $('rec-body').innerHTML = `
     <div class="card" style="margin-top:12px;">
@@ -563,6 +625,16 @@ function pickExp(kind, i) {
   renderExpChips();
 }
 
+// ---- 入金フォーム ----
+function depFromList() { return [...settings.destinations, 'その他']; }
+function renderDepChips() {
+  const list = depFromList();
+  if (!list.includes(selDepFrom)) selDepFrom = '';
+  $('dep-froms').innerHTML = list.map((nm, i) =>
+    `<button class="chip${nm === selDepFrom ? ' active' : ''}" onclick="pickDep(${i})">${esc(nm)}</button>`).join('');
+}
+function pickDep(i) { selDepFrom = depFromList()[i]; renderDepChips(); }
+
 // ---- 売上（数量）フォーム ----
 function renderDestCards() {
   const c = cropObj(currentCrop);
@@ -587,9 +659,10 @@ function renderDestCards() {
         </div>
         <div class="grid2 field">
           <div><label class="lbl">販売数（自動）</label><input type="number" id="ds-${i}-sold" class="readonly-val" readonly placeholder="—"></div>
-          <div><label class="lbl">単価 (円/${esc(c.unit)})</label><input type="number" id="ds-${i}-price" min="0" step="any" value="${c.price}" oninput="calcDest(${i})"></div>
+          <div><label class="lbl">単価 (円/${esc(c.unit)})${feeRate(name) > 0 ? '・売価' : ''}</label><input type="number" id="ds-${i}-price" min="0" step="any" value="${c.price}" oninput="calcDest(${i})"></div>
         </div>
-        <div class="field"><label class="lbl">売上（自動）</label><input type="number" id="ds-${i}-sales" class="readonly-val" readonly placeholder="—"></div>
+        ${feeRate(name) > 0 ? `<div class="dest-net" id="ds-${i}-net"></div>` : ''}
+        <div class="field"><label class="lbl">売上${feeRate(name) > 0 ? '（手数料を引いた手取り・自動）' : '（自動）'}</label><input type="number" id="ds-${i}-sales" class="readonly-val" readonly placeholder="—"></div>
       </div>
     </div>`).join('');
   calcTotal();
@@ -612,11 +685,17 @@ function calcDest(i) {
   const ship = n($(`ds-${i}-ship`).value);
   const stock = n($(`ds-${i}-stock`).value);
   const price = n($(`ds-${i}-price`).value);
-  const sold = Math.max(0, r2(ship - stock));
-  const sales = Math.round(sold * price);
-  $(`ds-${i}-sold`).value = sold;
-  $(`ds-${i}-sales`).value = sales;
-  $(`dest-mini-${i}`).textContent = sales > 0 ? yen(sales) : '';
+  const name = settings.destinations[i];
+  const rate = feeRate(name);
+  const d = mkDest(name, ship, stock, price, rate);
+  $(`ds-${i}-sold`).value = d.sold;
+  $(`ds-${i}-sales`).value = d.sales;
+  $(`dest-mini-${i}`).textContent = d.sales > 0 ? yen(d.sales) : '';
+  const net = $(`ds-${i}-net`);
+  if (net) {
+    const unit = cropObj(currentCrop)?.unit || '';
+    net.innerHTML = `手数料 ${rate}% → 手取り単価 <b>${r2(price * (100 - rate) / 100)}円/${esc(unit)}</b>` + (d.feeAmt > 0 ? `（手数料 ${yen(d.feeAmt)}）` : '');
+  }
   calcTotal();
 }
 
@@ -643,8 +722,7 @@ function collectQtyRecord(date) {
       const ship = n($(`ds-${i}-ship`).value);
       const stock = n($(`ds-${i}-stock`).value);
       const price = n($(`ds-${i}-price`).value);
-      const sold = Math.max(0, r2(ship - stock));
-      destData.push({ name, ship, stock, sold, price, sales: Math.round(sold * price) });
+      destData.push(mkDest(name, ship, stock, price, feeRate(name)));
     }
   });
   return {
@@ -657,14 +735,17 @@ function collectQtyRecord(date) {
 }
 
 // ---- 保存 ----
-function storeSales(rec) {
-  if (!isAmt(rec)) {   // 数量の記録は「同じ日・同じ作物」を1件にまとめる
-    const i = records.findIndex(r => !isAmt(r) && r.date === rec.date && r.crop === rec.crop);
-    if (i !== -1) { rec.id = records[i].id; records[i] = rec; }
-    else records.push(rec);
-  } else records.push(rec);
+function storeSales(rec) {   // 「同じ日・同じ作物」は1件にまとめる
+  const i = records.findIndex(r => r.date === rec.date && r.crop === rec.crop);
+  if (i !== -1) { rec.id = records[i].id; records[i] = rec; }
+  else records.push(rec);
   records.sort((a, b) => b.date.localeCompare(a.date));
   saveRec();
+}
+function storeDeposit(rec) {
+  deposits.push(rec);
+  deposits.sort((a, b) => b.date.localeCompare(a.date));
+  saveDep();
 }
 function storeExpense(rec) {
   expenses.push(rec);
@@ -682,18 +763,19 @@ function saveCurrent(send) {
     if (amount <= 0) { alert('金額を入力してください'); return; }
     kind = 'expense';
     rec = { id: newId(), date, cat: selExpCat, item: $('inp-item').value.trim(), amount, pay: selExpPay, sent: false };
-  } else if (salesInput === 'amount') {
+  } else if (recMode === 'deposit') {
     const amount = Math.round(n($('inp-amount').value));
-    if (amount <= 0) { alert('売上金額を入力してください'); return; }
-    kind = 'sales';
-    rec = { id: newId(), date, crop: currentCrop, unit: '', kind: 'amount', destinations: [], total_sales: amount, note: $('inp-note').value.trim(), sent: false };
+    if (!selDepFrom) { alert('入金元を選んでください'); return; }
+    if (amount <= 0) { alert('入金額を入力してください'); return; }
+    kind = 'deposit';
+    rec = { id: newId(), date, from: selDepFrom, amount, note: $('inp-note').value.trim(), sent: false };
   } else {
     kind = 'sales';
     rec = collectQtyRecord(date);
     if (!rec.destinations.length) { alert('出荷先を1つ以上選んでください'); return; }
   }
   if (send) rec.sent = true;
-  if (kind === 'expense') storeExpense(rec); else storeSales(rec);
+  if (kind === 'expense') storeExpense(rec); else if (kind === 'deposit') storeDeposit(rec); else storeSales(rec);
   renderRecord(true);
   if (send) sendItems([{ kind, rec }]);
   else toast('💾 一時保存しました（未送信）');
@@ -704,15 +786,13 @@ function buildItem(kind, rec) {
   if (kind === 'expense') {
     return { kind: 'expense', id: String(rec.id), date: rec.date, cat: rec.cat, item: rec.item || '', amount: rec.amount, pay: rec.pay || '' };
   }
-  if (isAmt(rec)) {
-    const note = [rec.item, rec.note].filter(Boolean).join(' / ');
-    return { kind: 'sales', mode: 'amount', id: String(rec.id), date: rec.date,
-      rows: [{ crop: rec.crop, unit: '', dest: '(金額のみ)', ship: '', stock: '', sold: '', price: '', sales: rec.total_sales || 0, note }] };
+  if (kind === 'deposit') {
+    return { kind: 'deposit', id: String(rec.id), date: rec.date, from: rec.from || 'その他', amount: rec.amount, note: rec.note || '' };
   }
   return { kind: 'sales', mode: 'qty', id: String(rec.id), date: rec.date,
     rows: (rec.destinations || []).map((d, i) => ({
       crop: rec.crop, unit: rec.unit, dest: d.name, ship: d.ship, stock: d.stock,
-      sold: d.sold, price: d.price, sales: d.sales, note: i === 0 ? rec.note : ''
+      sold: d.sold, price: d.price, feeRate: d.fee || 0, feeAmt: feeOf(d), sales: d.sales, note: i === 0 ? rec.note : ''
     })) };
 }
 
@@ -758,15 +838,18 @@ async function sendItems(list) {
   }
 }
 
+const listOf = t => t === 'e' ? expenses : t === 'd' ? deposits : records;
+const kindOf = t => t === 'e' ? 'expense' : t === 'd' ? 'deposit' : 'sales';
 function unsentList() {
   return [
     ...records.filter(r => !r.sent).map(rec => ({ kind: 'sales', rec })),
+    ...deposits.filter(e => !e.sent).map(rec => ({ kind: 'deposit', rec })),
     ...expenses.filter(e => !e.sent).map(rec => ({ kind: 'expense', rec }))
   ];
 }
 async function sendOne(type, id) {
-  const rec = (type === 'e' ? expenses : records).find(r => r.id === id); if (!rec) return;
-  await sendItems([{ kind: type === 'e' ? 'expense' : 'sales', rec }]);
+  const rec = listOf(type).find(r => r.id === id); if (!rec) return;
+  await sendItems([{ kind: kindOf(type), rec }]);
   renderHistory();
 }
 async function sendUnsent() {
@@ -812,54 +895,86 @@ function updateSummary() {
 
   const inR = r => r.date >= pb.from && r.date <= pb.to;
   const S = records.filter(r => inR(r) && (!cropKey || r.crop === cropKey));
+  const D = cropKey ? [] : deposits.filter(inR);
   const E = cropKey ? [] : expenses.filter(inR);
   const sTotal = S.reduce((a, r) => a + (r.total_sales || 0), 0);
+  const sFee = S.reduce((a, r) => a + (r.destinations || []).reduce((x, d) => x + feeOf(d), 0), 0);
+  const dTotal = D.reduce((a, x) => a + (x.amount || 0), 0);
   const eTotal = E.reduce((a, e) => a + (e.amount || 0), 0);
-  const bal = sTotal - eTotal;
+  const bal = dTotal - eTotal;
+  const feeTxt = sFee > 0 ? `（手数料 ${yen(sFee)} を引いた手取り）` : '';
 
   let html = cropKey
-    ? `<div class="sum-cards one"><div class="sum-card"><div class="l">売上</div><div class="v gold">${yen(sTotal)}</div></div></div>`
+    ? `<div class="sum-cards one"><div class="sum-card"><div class="l">売上（出荷ベース）</div><div class="v gold">${yen(sTotal)}</div></div></div>` +
+      (sFee > 0 ? `<div class="sum-ref">手数料 <b>${yen(sFee)}</b> を引いた手取りの売上です</div>` : '')
     : `<div class="sum-cards">
-         <div class="sum-card"><div class="l">売上</div><div class="v gold">${yen(sTotal)}</div></div>
+         <div class="sum-card"><div class="l">入金</div><div class="v dep">${yen(dTotal)}</div></div>
          <div class="sum-card"><div class="l">支出</div><div class="v exp">${yen(eTotal)}</div></div>
          <div class="sum-card"><div class="l">収支</div><div class="v ${bal < 0 ? 'exp' : 'blue'}">${yenS(bal)}</div></div>
-       </div>`;
+       </div>
+       <div class="sum-ref">売上（出荷ベース・参考） <b>${yen(sTotal)}</b>${feeTxt}</div>`;
 
-  // 売上の内訳
-  html += '<div class="sum-section"><h2>売上の内訳</h2><div class="card" style="margin:0;">';
-  if (!S.length) html += '<div class="s-lbl" style="text-align:center;padding:6px 0;color:var(--text-muted);font-weight:500;">売上なし</div>';
+  const dash = '<div class="s-lbl" style="text-align:center;padding:6px 0;color:var(--text-muted);font-weight:500;">';
+
+  // 売上の内訳（作物ごと／作物を選んだときは出荷先ごと）
+  html += `<div class="sum-section"><h2>${cropKey ? '出荷先ごとの売上' : '作物ごとの売上'}</h2><div class="card" style="margin:0;">`;
+  if (!S.length) html += dash + '売上なし</div>';
   else if (!cropKey) {
     const map = {};
     S.forEach(r => {
-      const m = map[r.crop] || (map[r.crop] = { unit: '', sold: 0, sales: 0, amtOnly: 0 });
+      const m = map[r.crop] || (map[r.crop] = { unit: '', sold: 0, sales: 0, fee: 0 });
       m.sales += r.total_sales || 0;
-      if (isAmt(r)) m.amtOnly += r.total_sales || 0;
-      else { if (r.unit) m.unit = r.unit; (r.destinations || []).forEach(d => { m.sold = r2(m.sold + (d.sold || 0)); }); }
+      if (r.unit) m.unit = r.unit;
+      (r.destinations || []).forEach(d => { m.sold = r2(m.sold + (d.sold || 0)); m.fee += feeOf(d); });
     });
     html += Object.entries(map).sort((a, b) => b[1].sales - a[1].sales).map(([name, m]) => {
-      const sub = [m.sold > 0 ? `販売 ${m.sold} ${esc(m.unit)}` : '', m.amtOnly > 0 ? `金額のみ ${yen(m.amtOnly)}` : ''].filter(Boolean).join('　');
+      const sub = [m.sold > 0 ? `販売 ${m.sold} ${esc(m.unit)}` : '', m.fee > 0 ? `手数料 ${yen(m.fee)}` : ''].filter(Boolean).join('　');
       return `<div class="s-row"><span class="s-lbl">🌱 ${esc(name)}${sub ? `<small>${sub}</small>` : ''}</span><span class="s-val gold">${yen(m.sales)}</span></div>`;
     }).join('');
   } else {
-    const dm = {}; let amtOnly = 0, unit = '';
+    const dm = {}; let unit = '';
     S.forEach(r => {
-      if (isAmt(r)) { amtOnly += r.total_sales || 0; return; }
       if (r.unit) unit = r.unit;
       (r.destinations || []).forEach(d => {
-        const m = dm[d.name] || (dm[d.name] = { sold: 0, sales: 0 });
-        m.sold = r2(m.sold + (d.sold || 0)); m.sales += d.sales || 0;
+        const m = dm[d.name] || (dm[d.name] = { sold: 0, sales: 0, fee: 0 });
+        m.sold = r2(m.sold + (d.sold || 0)); m.sales += d.sales || 0; m.fee += feeOf(d);
       });
     });
-    html += Object.entries(dm).map(([name, m]) =>
-      `<div class="s-row"><span class="s-lbl">📦 ${esc(name)}<small>販売 ${m.sold} ${esc(unit)}</small></span><span class="s-val gold">${yen(m.sales)}</span></div>`).join('');
-    if (amtOnly > 0) html += `<div class="s-row"><span class="s-lbl">金額のみの記録<small>出荷先・数量なし</small></span><span class="s-val gold">${yen(amtOnly)}</span></div>`;
+    html += Object.entries(dm).sort((a, b) => b[1].sales - a[1].sales).map(([name, m]) =>
+      `<div class="s-row"><span class="s-lbl">📦 ${esc(name)}<small>販売 ${m.sold} ${esc(unit)}${m.fee > 0 ? `　手数料 ${yen(m.fee)}` : ''}</small></span><span class="s-val gold">${yen(m.sales)}</span></div>`).join('');
   }
   html += '</div></div>';
 
-  // 支出の内訳
   if (!cropKey) {
+    // 出荷先ごとの 売上・入金・未入金
+    html += '<div class="sum-section"><h2>出荷先ごとの売上・入金</h2><div class="card" style="margin:0;">';
+    const dm = {};
+    S.forEach(r => (r.destinations || []).forEach(d => {
+      const m = dm[d.name] || (dm[d.name] = { sales: 0, fee: 0, dep: 0 });
+      m.sales += d.sales || 0; m.fee += feeOf(d);
+    }));
+    D.forEach(x => {
+      const k = x.from || 'その他';
+      const m = dm[k] || (dm[k] = { sales: 0, fee: 0, dep: 0 });
+      m.dep += x.amount || 0;
+    });
+    const rows = Object.entries(dm).sort((a, b) => (b[1].sales + b[1].dep) - (a[1].sales + a[1].dep));
+    if (!rows.length) html += dash + '記録なし</div>';
+    else html += rows.map(([name, m]) => {
+      const un = m.sales - m.dep;
+      const right = m.sales === 0 ? `<span class="s-val dep">${yen(m.dep)}</span>`
+        : un > 0 ? `<span class="s-val gold">未入金 ${yen(un)}</span>`
+        : un < 0 ? `<span class="s-val mut">入金超過 ${yen(-un)}</span>`
+        : `<span class="s-val mut">精算済み</span>`;
+      const sub = `売上 ${yen(m.sales)}　入金 ${yen(m.dep)}${m.fee > 0 ? `　手数料 ${yen(m.fee)}` : ''}`;
+      return `<div class="s-row"><span class="s-lbl">📦 ${esc(name)}<small>${sub}</small></span>${right}</div>`;
+    }).join('');
+    html += '</div></div>';
+    html += '<div class="s-note">未入金は、選択した期間の「売上 − 入金」です。売上は手数料を引いた手取りで計算しています。</div>';
+
+    // 支出の内訳
     html += '<div class="sum-section"><h2>支出の内訳</h2><div class="card" style="margin:0;">';
-    if (!E.length) html += '<div class="s-lbl" style="text-align:center;padding:6px 0;color:var(--text-muted);font-weight:500;">支出なし</div>';
+    if (!E.length) html += dash + '支出なし</div>';
     else {
       const cm = {};
       E.forEach(e => { cm[e.cat] = (cm[e.cat] || 0) + (e.amount || 0); });
@@ -869,7 +984,7 @@ function updateSummary() {
     }
     html += '</div></div>';
   } else {
-    html += '<div class="s-note">支出は作物ごとには分けていません。支出と収支は「すべて」で表示されます。</div>';
+    html += '<div class="s-note">入金・支出・収支は作物ごとには分けていません。「すべて」で表示されます。</div>';
   }
   $('sum-body').innerHTML = html;
 }
@@ -883,13 +998,14 @@ function selHist(i) { histSel = i; renderHistory(); }
 
 function renderHistory() {
   const crops = allCropNames();
-  const labels = ['すべて', '支出', ...crops];
+  const labels = ['すべて', '入金', '支出', ...crops];
   if (histSel >= labels.length) histSel = 0;
   renderChipRow('hist-chips', labels, histSel, 'selHist');
-  const key = histSel === 0 ? 'all' : histSel === 1 ? 'exp' : crops[histSel - 2];
+  const key = histSel === 0 ? 'all' : histSel === 1 ? 'dep' : histSel === 2 ? 'exp' : crops[histSel - 3];
 
   const items = [];
-  if (key !== 'exp') records.filter(r => key === 'all' || r.crop === key).forEach(r => items.push({ t: 's', r }));
+  if (key !== 'exp' && key !== 'dep') records.filter(r => key === 'all' || r.crop === key).forEach(r => items.push({ t: 's', r }));
+  if (key === 'all' || key === 'dep') deposits.forEach(r => items.push({ t: 'd', r }));
   if (key === 'all' || key === 'exp') expenses.forEach(r => items.push({ t: 'e', r }));
   items.sort((a, b) => b.r.date.localeCompare(a.r.date) || (b.r.id - a.r.id));
 
@@ -912,11 +1028,10 @@ function renderHistory() {
         <div class="log-line">${esc(r.item) || '—'}${r.pay ? `<span class="amt-badge">${esc(r.pay)}</span>` : ''}</div>
         ${actions}</div>`;
     }
-    if (isAmt(r)) {
+    if (t === 'd') {
       return `<div class="log-item ${r.sent ? '' : 'unsent'}">
-        <div class="log-header"><div class="log-date">${fmtDate(r.date)}<span class="crop-badge">${esc(r.crop)}</span><span class="amt-badge">金額のみ</span>${unsentBadge}</div>
-          <div class="log-total-sales">${yen(r.total_sales || 0)}</div></div>
-        ${r.item ? `<div class="log-line">${esc(r.item)}</div>` : ''}
+        <div class="log-header"><div class="log-date">${fmtDate(r.date)}<span class="crop-badge">入金 ${esc(r.from || 'その他')}</span>${unsentBadge}</div>
+          <div class="log-total-sales dep">+${yen(r.amount)}</div></div>
         ${r.note ? `<div class="log-note">📝 ${esc(r.note)}</div>` : ''}
         ${actions}</div>`;
     }
@@ -931,7 +1046,7 @@ function renderHistory() {
             <div><div class="dr-label">残数</div><div class="dr-val">${d.stock}</div></div>
             <div><div class="dr-label">販売</div><div class="dr-val">${d.sold}</div></div>
             <div class="dr-sales">${yen(d.sales || 0)}</div>
-          </div>`).join('')}
+          </div>${feeOf(d) > 0 ? `<div class="log-note" style="margin:-4px 0 6px;">売価 ${yen(gross(d))} − 手数料${d.fee || 0}% ${yen(feeOf(d))}</div>` : ''}`).join('')}
       </div>
       ${r.note ? `<div class="log-note">📝 ${esc(r.note)}</div>` : ''}
       ${actions}</div>`;
@@ -956,21 +1071,22 @@ function openEdit(t, id) {
       <div class="field"><label class="lbl">品目・店名</label><input type="text" id="ed-item" value="${esc(e.item)}"></div>
       <div class="field"><label class="lbl">金額 (円)</label><input type="number" id="ed-amount" min="0" step="1" value="${e.amount}"></div>
       <div class="field"><label class="lbl">支払い方法</label><select id="ed-pay">${optList(['', ...settings.payMethods], e.pay || '')}</select></div>`;
+  } else if (t === 'd') {
+    const d = deposits.find(x => x.id === id); if (!d) return;
+    editCtx = { type: 'dep', id };
+    $('edit-title').textContent = '✏️ 入金を編集';
+    $('edit-body').innerHTML = `
+      <div class="field"><label class="lbl">日付</label><input type="date" id="ed-date" value="${esc(d.date)}"></div>
+      <div class="field"><label class="lbl">入金元</label><select id="ed-from">${optList(depFromList(), d.from || 'その他')}</select></div>
+      <div class="field"><label class="lbl">入金額 (円)</label><input type="number" id="ed-amount" min="0" step="1" value="${d.amount}"></div>
+      <div class="field"><label class="lbl">メモ</label><textarea id="ed-note">${esc(d.note || '')}</textarea></div>`;
   } else {
     const r = records.find(x => x.id === id); if (!r) return;
-    if (isAmt(r)) {
-      editCtx = { type: 'amount', id };
-      $('edit-title').textContent = '✏️ 売上（金額のみ）を編集';
-      $('edit-body').innerHTML = `
-        <div class="field"><label class="lbl">日付</label><input type="date" id="ed-date" value="${esc(r.date)}"></div>
-        <div class="field"><label class="lbl">作物</label><select id="ed-crop">${optList([...allCropNames(), 'その他'], r.crop)}</select></div>
-        <div class="field"><label class="lbl">売上金額 (円)</label><input type="number" id="ed-amount" min="0" step="1" value="${r.total_sales || 0}"></div>
-        <div class="field"><label class="lbl">内容</label><input type="text" id="ed-item" value="${esc(r.item || '')}"></div>
-        <div class="field"><label class="lbl">メモ</label><textarea id="ed-note">${esc(r.note || '')}</textarea></div>`;
-    } else {
+    {
       const saved = r.destinations || [];
       const destNames = [...new Set([...saved.map(d => d.name), ...settings.destinations])];
-      editCtx = { type: 'qty', id, destNames };
+      const rates = destNames.map(nm => { const e = saved.find(d => d.name === nm); return e ? (e.fee || 0) : feeRate(nm); });
+      editCtx = { type: 'qty', id, destNames, rates };
       const defPrice = cropObj(r.crop)?.price ?? 0;
       $('edit-title').textContent = `✏️ 売上を編集（${r.crop}）`;
       $('edit-body').innerHTML = `
@@ -985,9 +1101,10 @@ function openEdit(t, id) {
             </div>
             <div class="grid2 field">
               <div><label class="lbl">販売</label><input type="number" id="ed-${j}-sold" class="readonly-val" readonly value="${e?.sold ?? ''}"></div>
-              <div><label class="lbl">単価</label><input type="number" id="ed-${j}-price" min="0" step="any" value="${e?.price ?? defPrice}" oninput="editCalc(${j})"></div>
+              <div><label class="lbl">単価${rates[j] > 0 ? '（売価）' : ''}</label><input type="number" id="ed-${j}-price" min="0" step="any" value="${e?.price ?? defPrice}" oninput="editCalc(${j})"></div>
             </div>
-            <div class="field"><label class="lbl">売上</label><input type="number" id="ed-${j}-sales" class="readonly-val" readonly value="${e?.sales ?? ''}"></div>
+            ${rates[j] > 0 ? `<div class="dest-net">手数料 ${rates[j]}% を引いた手取りで計算します</div>` : ''}
+            <div class="field"><label class="lbl">売上${rates[j] > 0 ? '（手取り）' : ''}</label><input type="number" id="ed-${j}-sales" class="readonly-val" readonly value="${e?.sales ?? ''}"></div>
           </div>`;
         }).join('')}
         <div class="field" style="margin-top:12px;"><label class="lbl">メモ</label><textarea id="ed-note">${esc(r.note || '')}</textarea></div>`;
@@ -1000,9 +1117,9 @@ function editCalc(j) {
   const ship = n($(`ed-${j}-ship`).value);
   const stock = n($(`ed-${j}-stock`).value);
   const price = n($(`ed-${j}-price`).value);
-  const sold = Math.max(0, r2(ship - stock));
-  $(`ed-${j}-sold`).value = sold;
-  $(`ed-${j}-sales`).value = Math.round(sold * price);
+  const d = mkDest('', ship, stock, price, editCtx.rates[j] || 0);
+  $(`ed-${j}-sold`).value = d.sold;
+  $(`ed-${j}-sales`).value = d.sales;
 }
 
 function saveEdit(shouldSend) {
@@ -1018,15 +1135,18 @@ function saveEdit(shouldSend) {
     expenses[idx] = { ...expenses[idx], date, cat: $('ed-cat').value, item: $('ed-item').value.trim(), amount, pay: $('ed-pay').value, sent: shouldSend };
     expenses.sort((a, b) => b.date.localeCompare(a.date));
     saveExp(); kind = 'expense'; rec = expenses.find(x => x.id === editCtx.id);
+  } else if (editCtx.type === 'dep') {
+    const idx = deposits.findIndex(x => x.id === editCtx.id); if (idx === -1) return;
+    const amount = Math.round(n($('ed-amount').value));
+    if (amount <= 0) { alert('入金額を入力してください'); return; }
+    deposits[idx] = { ...deposits[idx], date, from: $('ed-from').value, amount, note: $('ed-note').value.trim(), sent: shouldSend };
+    deposits.sort((a, b) => b.date.localeCompare(a.date));
+    saveDep(); kind = 'deposit'; rec = deposits.find(x => x.id === editCtx.id);
   } else {
     const idx = records.findIndex(x => x.id === editCtx.id); if (idx === -1) return;
     const old = records[idx];
-    if (editCtx.type === 'amount') {
-      const amount = Math.round(n($('ed-amount').value));
-      if (amount <= 0) { alert('売上金額を入力してください'); return; }
-      records[idx] = { ...old, date, crop: $('ed-crop').value, total_sales: amount, item: $('ed-item').value.trim(), note: $('ed-note').value.trim(), sent: shouldSend };
-    } else {
-      if (records.some(r => r.id !== old.id && !isAmt(r) && r.date === date && r.crop === old.crop)) {
+    {
+      if (records.some(r => r.id !== old.id && r.date === date && r.crop === old.crop)) {
         alert(`${fmtDate(date)} の「${old.crop}」の記録がすでにあります`); return;
       }
       const destData = [];
@@ -1034,8 +1154,7 @@ function saveEdit(shouldSend) {
         const shipV = $(`ed-${j}-ship`).value, stockV = $(`ed-${j}-stock`).value;
         if (shipV !== '' || stockV !== '') {
           const ship = n(shipV), stock = n(stockV), price = n($(`ed-${j}-price`).value);
-          const sold = Math.max(0, r2(ship - stock));
-          destData.push({ name, ship, stock, sold, price, sales: Math.round(sold * price) });
+          destData.push(mkDest(name, ship, stock, price, editCtx.rates[j] || 0));
         }
       });
       if (!destData.length) { alert('出荷先を1つ以上入力してください'); return; }
@@ -1051,15 +1170,16 @@ function saveEdit(shouldSend) {
 
 // ================= 削除 =================
 function openDelete(t, id) {
-  const r = (t === 'e' ? expenses : records).find(x => x.id === id); if (!r) return;
+  const r = listOf(t).find(x => x.id === id); if (!r) return;
   deleteTarget = { t, id };
-  const what = t === 'e' ? `支出「${r.cat}」` : `売上「${r.crop}」`;
+  const what = t === 'e' ? `支出「${r.cat}」` : t === 'd' ? `入金「${r.from || 'その他'}」` : `売上「${r.crop}」`;
   $('del-text').textContent = `${fmtDate(r.date)} の${what}の記録を削除しますか？（元に戻せません。スプレッドシートに送信済みの行は消えません）`;
   $('del-overlay').classList.add('open');
 }
 function confirmDelete() {
   if (!deleteTarget) return;
   if (deleteTarget.t === 'e') { expenses = expenses.filter(x => x.id !== deleteTarget.id); saveExp(); }
+  else if (deleteTarget.t === 'd') { deposits = deposits.filter(x => x.id !== deleteTarget.id); saveDep(); }
   else { records = records.filter(x => x.id !== deleteTarget.id); saveRec(); }
   closeModal('del-overlay'); renderHistory();
 }
@@ -1084,7 +1204,12 @@ function renderSettings() {
       <div class="item-row"><div class="item-name">${esc(name)}</div>
       <button class="btn-rm" onclick="removeFrom('${key}',${i})">削除</button></div>`).join('') : '<div class="set-sub">なし</div>';
   };
-  simple('dest-settings-list', 'destinations');
+  $('dest-settings-list').innerHTML = settings.destinations.length ? settings.destinations.map((name, i) => `
+    <div class="item-row">
+      <div class="item-name">${esc(name)}</div>
+      <div style="text-align:center;"><div class="mini-lbl">手数料%</div><input type="number" class="mini-input" min="0" max="100" step="any" value="${feeRate(name)}" onchange="editFee(${i},this.value)"></div>
+      <button class="btn-rm" onclick="removeFrom('destinations',${i})">削除</button>
+    </div>`).join('') : '<div class="set-sub">なし</div>';
   simple('cat-settings-list', 'expCats');
   simple('pay-settings-list', 'payMethods');
 }
@@ -1093,6 +1218,12 @@ function editCrop(i, key, val) {
   if (key === 'price') settings.crops[i].price = n(val);
   else settings.crops[i].unit = val.trim() || settings.crops[i].unit;
   saveCfg(); renderRecord();
+}
+function editFee(i, val) {
+  const name = settings.destinations[i];
+  const v = Math.min(100, Math.max(0, n(val)));
+  if (v > 0) settings.fees[name] = v; else delete settings.fees[name];
+  saveCfg(); renderSettings(); renderRecord();
 }
 function addCrop() {
   const name = $('new-crop-name').value.trim();
@@ -1123,6 +1254,8 @@ function addTo(key, inputId) {
 function removeFrom(key, i) {
   if (!confirm(`「${settings[key][i]}」をリストから外しますか？\n過去の記録は履歴に残ります。`)) return;
   const [gone] = settings[key].splice(i, 1);
+  if (key === 'destinations') delete settings.fees[gone];
+  if (key === 'destinations' && selDepFrom === gone) selDepFrom = '';
   if (key === 'expCats' && selExpCat === gone) selExpCat = '';
   if (key === 'payMethods' && selExpPay === gone) selExpPay = '';
   saveCfg(); renderSettings(); renderRecord();
@@ -1136,15 +1269,6 @@ function saveSettings() {
 // ================= 家計簿からの取り込み =================
 function setStatus(id, cls, msg) {
   const el = $(id); el.className = 'sync-status' + (cls ? ' ' + cls : ''); el.textContent = msg;
-}
-
-function guessCrop(item) {
-  const t = (item || '').trim();
-  const known = allCropNames().find(c => t.includes(c));
-  if (known) return known;
-  const m = t.match(/^(.{1,12}?)\s*の?\s*(販売|売上|売り上げ|出荷|収入)/);
-  if (m && m[1].trim()) return m[1].trim();
-  return 'その他';
 }
 
 function importFromKakeibo() {
@@ -1173,21 +1297,22 @@ function applyKakeiboImport(src) {
   const incomes = Array.isArray(src.farmIncomes) ? src.farmIncomes : [];
   const exps = Array.isArray(src.farmExpenses) ? src.farmExpenses : [];
   if (!incomes.length && !exps.length) { setStatus('kakeibo-status', 'err', '⚠️ 農業の売上・支出のデータがありませんでした'); return; }
-  const haveS = new Set(records.filter(r => r.src === 'kakeibo').map(r => String(r.srcId)));
+  const haveS = new Set(deposits.filter(r => r.src === 'kakeibo').map(r => String(r.srcId)));
   const haveE = new Set(expenses.filter(r => r.src === 'kakeibo').map(r => String(r.srcId)));
   const valid = o => o && /^\d{4}-\d{2}-\d{2}$/.test(o.date || '') && Math.round(n(o.amount)) > 0;
   const newInc = incomes.filter(i => valid(i) && !haveS.has(String(i.id)));
   const newExp = exps.filter(e => valid(e) && !haveE.has(String(e.id)));
   const skipped = (incomes.length + exps.length) - newInc.length - newExp.length;
   if (!newInc.length && !newExp.length) { setStatus('kakeibo-status', 'ok', `✅ 新しく取り込むデータはありません（取り込み済み・対象外 ${skipped}件）`); return; }
-  if (!confirm(`家計簿の農業データから、売上${newInc.length}件・支出${newExp.length}件を取り込みます。\n（家計簿のデータは変更しません。取り込み済みの${skipped}件はスキップします）\nよろしいですか？`)) {
+  if (!confirm(`家計簿の農業データから、入金${newInc.length}件・支出${newExp.length}件を取り込みます。\n（家計簿のデータは変更しません。取り込み済みの${skipped}件はスキップします）\nよろしいですか？`)) {
     setStatus('kakeibo-status', '', 'キャンセルしました'); return;
   }
   newInc.forEach(i => {
-    records.push({
-      id: newId(), date: i.date, crop: guessCrop(i.item), unit: '', kind: 'amount', destinations: [],
-      total_sales: Math.round(n(i.amount)), item: (i.item || '').trim(),
-      note: i.cat && i.cat !== 'その他' ? `家計簿カテゴリ：${i.cat}` : '',
+    const item = (i.item || '').trim();
+    deposits.push({
+      id: newId(), date: i.date, from: guessDest(item) || 'その他',
+      amount: Math.round(n(i.amount)),
+      note: [item, i.cat && i.cat !== 'その他' ? `家計簿カテゴリ：${i.cat}` : ''].filter(Boolean).join(' / '),
       sent: false, src: 'kakeibo', srcId: String(i.id)
     });
   });
@@ -1197,11 +1322,11 @@ function applyKakeiboImport(src) {
     if (e.pay && !settings.payMethods.includes(e.pay)) settings.payMethods.push(e.pay);
     expenses.push({ id: newId(), date: e.date, cat, item: (e.item || '').trim(), amount: Math.round(n(e.amount)), pay: e.pay || '', sent: false, src: 'kakeibo', srcId: String(e.id) });
   });
-  records.sort((a, b) => b.date.localeCompare(a.date));
+  deposits.sort((a, b) => b.date.localeCompare(a.date));
   expenses.sort((a, b) => b.date.localeCompare(a.date));
   saveAll(); saveCfg();
   renderSettings(); renderRecord();
-  setStatus('kakeibo-status', 'ok', `✅ 売上${newInc.length}件・支出${newExp.length}件を取り込みました。履歴で確認できます。`);
+  setStatus('kakeibo-status', 'ok', `✅ 入金${newInc.length}件・支出${newExp.length}件を取り込みました。履歴で確認できます。`);
 }
 
 // ================= スワイプでタブ移動 =================
@@ -1227,8 +1352,8 @@ function applyKakeiboImport(src) {
 // ================= バックアップ =================
 function exportData() {
   const payload = {
-    app: APP_NAME, version: 2, exportedAt: new Date().toISOString(),
-    data: { records, expenses, settings }
+    app: APP_NAME, version: 3, exportedAt: new Date().toISOString(),
+    data: { records, deposits, expenses, settings }
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -1247,16 +1372,20 @@ function importData(ev) {
       const obj = JSON.parse(reader.result);
       if (obj.app !== APP_NAME || !obj.data || !Array.isArray(obj.data.records) || !obj.data.settings) throw new Error('format');
       const exps = Array.isArray(obj.data.expenses) ? obj.data.expenses : [];
-      if (!confirm(`現在のデータを上書きして、バックアップ（売上${obj.data.records.length}件・支出${exps.length}件）を読み込みます。よろしいですか？`)) {
+      const deps = Array.isArray(obj.data.deposits) ? obj.data.deposits : [];
+      if (!confirm(`現在のデータを上書きして、バックアップ（売上${obj.data.records.length}件・入金${deps.length}件・支出${exps.length}件）を読み込みます。よろしいですか？`)) {
         setStatus('backup-status', '', 'キャンセルしました'); return;
       }
       records = obj.data.records;
       expenses = exps;
+      deposits = deps;
       settings = Object.assign(DEFAULT_CFG(), obj.data.settings);
+      if (!settings.fees || typeof settings.fees !== 'object') settings.fees = {};
       saveAll(); saveCfg();
+      migrateAmountRecords();
       currentCrop = settings.crops[0]?.name || null; sumSel = 0; histSel = 0;
       renderSettings(); renderRecord(true);
-      setStatus('backup-status', 'ok', `✅ 読み込みました（売上${records.length}件・支出${expenses.length}件）`);
+      setStatus('backup-status', 'ok', `✅ 読み込みました（売上${records.length}件・入金${deposits.length}件・支出${expenses.length}件）`);
     } catch (e) {
       setStatus('backup-status', 'err', '⚠️ このアプリのバックアップファイルではありません');
     }
